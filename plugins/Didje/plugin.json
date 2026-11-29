@@ -1,7 +1,7 @@
 {
   "name": "Didje",
   "manufacturer": "PhilippeBack",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "format": "vst2",
   "kind": "instrument",
   "uid": "Ddj1",
@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/didje-arm32.so",
   "file64": "VST/didje-arm64.so",
-  "description": "Physical-modeling didgeridoo synthesizer: lip-reed exciter with DriftLFO and breath noise, phase-compensated 1D waveguide bore, tempo-synced A-E-I-O-U vocal-tract formant morphing, and velocity/aftertouch overblow.",
+  "description": "Aether Edition physical-modeling didgeridoo synthesizer: 24 circular-breathing phrase patterns, conical/cylindrical waveguide bore, throat-singing & dingo-bark growl, tunable overblow toot, 100% wet stereo A-E-I-O-U formants, canyon/aether acoustics, and 96 presets.",
   "author": "PhilippeBack",
   "url": "",
   "license": "MIT"

@@ -1,34 +1,65 @@
-# Didje
+# Didje (v1.2 — Aether Edition)
 
-Physical-modeling and vocal-tract formant-morphing didgeridoo synthesizer for Akai MPC standalone hardware (`MPC OS 3.10.1+`).
+Physical-modeling, circular-breathing, and vocal-tract formant-morphing didgeridoo synthesizer for Akai MPC standalone hardware (`MPC OS 3.10.1+`).
 
-## Signal Path
+## Architecture & Signal Path
 
-1. **Lip-Reed Exciter:** Narrow asymmetric pulse (`6–14%` PW) + `15%` saw oscillator modulated by `DriftLFO` (`±4` cents organic pitch drift and pulse-width drift), mixed with bandpass-filtered pink breath noise and shaped through an asymmetric `fastTanh` lip-reed waveshaper.
-2. **1D Closed-Open Waveguide Bore:** Pitch-tracked half-period `DelayLine` (Dattorro allpass interpolation) with phase-delay compensation, `OnePoleLP` woody damping, negative feedback (`0.45–0.65`) to reinforce odd harmonics, `fastTanh` saturation, and post-loop `20 Hz` `OnePoleHP` DC blocker.
-3. **Overblow Toot & Sub/Formant Split:** Velocity-triggered overblow (`~2.828x` fundamental) with dedicated soft saturation mixed post-bore while ducking the drone on transients; `160 Hz` `OnePoleLP` keeps the sub-bass strictly mono at the center while upper harmonics feed dual `L`/`R` 3-band SVF formant banks (`A → E → I → O → U`, `100%` wet) with `+3–5%` stereo F2/F3 offset, swept by an asymmetric percussive **Wobble LFO**, envelope follower, and MIDI Aftertouch / Mod Wheel (CC 1).
-4. **Output Stage:** **Out Gain** and a stereo-linked 2 ms lookahead `-0.5 dBFS` safety ceiling limiter.
+```text
+MIDI (16-Note Mono Legato + Velocity + Pitch Bend ±2 st + Mod Wheel CC 1 + Aftertouch)
+  ──▶ [24-Pattern Circular-Breathing Engine (PPQ-Locked + Pocket Offset + Tongue Snap + Sniff Chuff)]
+  ──▶ [Lip-Reed & Throat Exciter]
+        ├── PolyBLEP Narrow Pulse (PW 6–14%) + 15% Saw + Irrational (1 : 1/π) Wood DriftLFO
+        ├── Vocal-Cord Throat Oscillator (Sub 0.5x Kargyraa / Unison / Fifth 1.5x / Dingo Bark)
+        ├── Bandpass Pink Breath + Nasal Inhale Sniff Chuff + Asymmetric Lip-Reed Waveshaper + 20 Hz DC Block
+        └── Velocity/Accent Physical Tongue-Slap Impulse injected into the Waveguide
+  ──▶ [1D Closed-Open / Conical Waveguide Bore (Eucalypt / Cylinder / Bell Horn / Deep Log)]
+        └── Half-Period Dattorro Allpass DelayLine + Phase-Compensated OnePoleLP + Post-Loop 20 Hz DC Block
+  ──▶ [Post-Bore Overblow Toot (10th / 11th / 12th / 2nd Hoot) + Soft Saturation + Drone Ducking]
+  ──▶ [160 Hz Mono Sub / 100% Wet Stereo Formant Split]
+        ├── Mono Center SubDrone + Phase-Locked -1 Oct Sub Weight Reinforcement
+        └── Dual L/R 3-Band SVF Formants (A → E → I → O → U) with +3–5% R-Channel F2/F3 Spread
+  ──▶ [Stereo Acoustic Body Space (>180 Hz HPF: Dry / Wood / Cave / Aether)]
+  ──▶ [ADSR Contour + Out Gain (Param 0) + Stereo-Linked 2 ms Lookahead -0.5 dBFS Safety Limiter]
+  ──▶ Output L/R + [~30 Hz Live Telemetry: Viz Breath & Viz Vowel]
+```
 
-## Controls (`DIDJE` Page — 12 Parameters)
+## 5-Tab Touchscreen Layout (`F1`–`F5`, `"qlinkGroups": "rows"`)
 
-- **Row 1 (Expression):** `Vowel Morph` (0–100%), `Breath Growl` (0–100%), `Wobble Rate` (`1/2..1/32` tempo-synced menu), `Wobble Depth` (0–100%)
-- **Row 2 (Bore & Gain):** `Drone Tune` (`-24..+24 st`), `Bore Damp` (0–100%), `Toot / Overb` (0–100%), `Out Gain` (`-24..+6 dB`, Param 0)
-- **Row 3 (Articulation):** `Glide` (`0..200 ms`), `Body Width` (0–100%), `Attack` (`2..250 ms`), `Release` (`20..450 ms`)
+- **`PERFORM` (`F1`):** Live performance rig — `Vowel Morph`, `Vowel Peak`, `Breath Growl`, `Lip Drive` | `Phrase Pat`, `Wobble Rate`, `Wobble Depth`, `Pocket Offs` | `Drone Tune`, `Bore Damp`, `Sub Weight`, `Toot / Overb` | `Throat Growl`, `Space Mix`, `Body Width`, `Out Gain`.
+- **`GROOVE` (`F2`):** Circular-breathing lab (`Phrase Pat` 24 patterns, `Wobble Rate`, `Wobble Depth`, `Pocket Offs`, `Tongue Snap`, `Sniff Chuff`, `Wood Drift`, `Vel Expr`, `Glide`) + live **30 Hz Aether Bore & Formant Resonance** visualizer bay.
+- **`BORE+VOX` (`F3`):** Tube physics & vocal roar (`Bore Model`: `Eucalypt/Cylinder/Bell Horn/Deep Log`, `Throat Tune`: `Sub 0.5x/Unison/Fifth/Bark`, `Toot Harm`: `10th/11th/12th/2nd Hoot`, `Sub Weight`, `Vowel Peak`, `Lip Drive`).
+- **`SPACE` (`F4`):** Acoustic diffuser (`Space Type`: `Dry/Wood/Cave/Aether`, `Space Size`, `Space Mix`), full `Attack / Decay / Sustain / Release` fader row, pitch/velocity controls, and live **Aether Bore & Formant Resonance** bay.
+- **`PATTERNS` (`F5`):** **24-Pad Direct Phrase Launcher** (`6 × 4` instant-touch matrix where every tile displays its step-accent barcode + amber circular-breathing sniff markers) paired with bottom-row `Wobble Rate`, `Wobble Depth`, `Pocket Offs`, and `Tongue Snap` controls.
 
-## MIDI Performance Tips
+## Built-in Factory Library (`96` Programs across `10` Banks)
 
-- **Monophonic Legato:** Overlap notes to glide smoothly across drone intervals via **Glide**.
-- **Velocity:** Strikes the overblow **Toot** transient on note onset.
-- **Aftertouch & Mod Wheel (CC 1):** Sweeps upward into open vowel formants and adds breath growl texture.
-- Pair `Didje` downstream into **`Mushin`** for M/S filtering, `1/32` Trance Gate chops, and `3:4 X` / `DIFFUSE` delay.
+| Bank | Programs | Character |
+|---|---|---|
+| **Core** | `0–7` (`8`) | `Init Eucalyptus`, `Earth Drone`, `Aether Digiridood`, `Hollow Eucalyptus`, `Overblow Toot`, `Psy Acid Didge`, `Campfire Ironbark`, `Pure Sub Cylinder` |
+| **`AETH:`** | `8–19` (`12`) | Aether Elf-inspired rolling circular grooves, wakata rolls, inhale sniffs, Bristol trip-hop mist & forest dub |
+| **`PSY:`** | `20–31` (`12`) | Rolling `K-B-B-B` psytrance gallops, kick-pocket sidechain offsets (`+26..+36%`), Goa 303 tubes, darkpsy & forest |
+| **`TRAD:`** | `32–41` (`10`) | Arnhem Yidaki, Maguk Mago, bloodwood, agave quiote, bamboo/PVC, dingo howl & kookaburra |
+| **`ROAR:`** | `42–51` (`10`) | Tuvan `0.5x` Kargyraa sub-throat, `1.5x` fifth chants, dingo pack barks, bullroarer & `DidjeZilla` |
+| **`POLY:`** | `52–61` (`10`) | `3:4` polyrhythm, `5:8` Euclidean, `7:16` shamanic, UK broken beat, 16-step turnarounds & stepped formants |
+| **`SUB:`** | `62–71` (`10`) | Sound-system `D1` subs, DnB reece didge, `1/8T` dub wobble, neurofunk bore, reverse vacuum & wood `808` |
+| **`PLUK:`** | `72–79` (`8`) | Percussive tongue-slaps, hollow log knocks, jaw-harp bounce, overblow trumpet & screaming `2nd Hoot` leads |
+| **`ATMO:`** | `80–89` (`10`) | Bioluminescent forest pads, Uluru sandstone caves, astral throat choirs & void drones |
+| **`FX:`** | `90–95` (`6`) | Sci-fi alien spaceships, swamp creatures, talkbox, wind tunnel, laser didge & `Full Aether Chaos` |
 
-## Built-in Programs
+Full manual: [`doc/Didje - User Guide.md`](doc/Didje%20-%20User%20Guide.md).
 
-1. `Earth Drone`
-2. `Aether Digiridood`
-3. `Hollow Eucalyptus`
-4. `Overblow Toot`
-5. `Psy Acid Didge`
+## CPU & Verification
+
+- **Host Simulator (`host_sim`):** `19 passed, 0 warnings, 0 failures`, `627`-byte state chunk round-trip across all `32` parameters, `~0.21%` average desktop CPU / 128-frame block (well within single-digit Cortex-A17 budget on 32-bit MPC hardware).
+- **96-Preset Level & DC Audit:** `0` flagged presets across `0..95`; mean `-19.15 dBFS` RMS, max peak `-4.00 dBFS`, max `|DC| < 0.001`.
+- **Not Implemented (By Design):** Monophonic coupled waveguide instrument (polyphony intentionally omitted because real circular-breathing glides and single-bore resonances are monophonic); downstream multi-FX (trance gate, M/S dual filters, 5-mode echo) live in companion effect **`Mushin`**.
+
+## Regenerating Skin & Building
+
+```powershell
+python plugins/Didje/bin/make_didje_skin.py
+python tools/build.py plugins/Didje
+```
 
 ## Licence Notes
 

@@ -1,24 +1,122 @@
 {
-  "kit": "amber",
+  "kit": {
+    "theme": "cyan",
+    "accent": "ff00e5c8"
+  },
+  "style": {
+    "background": "ff0a0d12",
+    "accent": "ff00e5c8",
+    "text": "fff0f5f7",
+    "muted": "ff82959e"
+  },
   "qlinkGroups": "rows",
   "pages": [
     {
-      "name": "DIDJE",
+      "name": "PERFORM",
+      "background": "bg_perform.png",
       "controls": [
         { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
         { "param": "Breath Growl", "widget": "knob" },
+        { "param": "Lip Drive",    "widget": "knob" },
+
+        { "param": "Phrase Pat",   "widget": "knob", "overlay": "menu" },
         { "param": "Wobble Rate",  "widget": "knob", "overlay": "menu" },
         { "param": "Wobble Depth", "widget": "knob" },
+        { "param": "Pocket Offs",  "widget": "knob", "polarity": "bipolar" },
 
         { "param": "Drone Tune",   "widget": "knob", "polarity": "bipolar" },
         { "param": "Bore Damp",    "widget": "knob" },
+        { "param": "Sub Weight",   "widget": "fader" },
         { "param": "Toot / Overb", "widget": "knob" },
-        { "param": "Out Gain",     "widget": "fader" },
+
+        { "param": "Throat Growl", "widget": "knob" },
+        { "param": "Space Mix",    "widget": "fader" },
+        { "param": "Body Width",   "widget": "knob" },
+        { "param": "Out Gain",     "widget": "fader" }
+      ]
+    },
+    {
+      "name": "GROOVE",
+      "background": "bg_groove.png",
+      "controls": [
+        { "param": "Phrase Pat",   "widget": "knob", "overlay": "menu" },
+        { "param": "Wobble Rate",  "widget": "knob", "overlay": "menu" },
+        { "param": "Wobble Depth", "widget": "knob" },
+        { "param": "Pocket Offs",  "widget": "knob", "polarity": "bipolar" },
+
+        { "param": "Tongue Snap",  "widget": "knob" },
+        { "param": "Sniff Chuff",  "widget": "knob" },
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
+
+        { "param": "Wood Drift",   "widget": "knob" },
+        { "param": "Vel Expr",     "widget": "knob" },
+        { "param": "Glide",        "widget": "knob" },
+        { "param": "Breath Growl", "widget": "knob" },
+
+        "empty", "empty", "empty", "empty"
+      ]
+    },
+    {
+      "name": "BORE+VOX",
+      "background": "bg_bore.png",
+      "controls": [
+        { "param": "Bore Model",   "widget": "switch" },
+        { "param": "Drone Tune",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Bore Damp",    "widget": "knob" },
+        { "param": "Sub Weight",   "widget": "fader" },
+
+        { "param": "Lip Drive",    "widget": "knob" },
+        { "param": "Breath Growl", "widget": "knob" },
+        { "param": "Tongue Snap",  "widget": "knob" },
+        { "param": "Wood Drift",   "widget": "knob" },
+
+        { "param": "Throat Tune",  "widget": "switch" },
+        { "param": "Throat Growl", "widget": "knob" },
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
+
+        { "param": "Toot Harm",    "widget": "switch" },
+        { "param": "Toot / Overb", "widget": "knob" },
+        { "param": "Vel Expr",     "widget": "knob" },
+        { "param": "Body Width",   "widget": "knob" }
+      ]
+    },
+    {
+      "name": "SPACE",
+      "background": "bg_space.png",
+      "controls": [
+        { "param": "Space Type",   "widget": "switch" },
+        { "param": "Space Size",   "widget": "knob" },
+        { "param": "Space Mix",    "widget": "fader" },
+        { "param": "Body Width",   "widget": "knob" },
+
+        { "param": "Attack",       "widget": "fader" },
+        { "param": "Decay",        "widget": "fader" },
+        { "param": "Sustain",      "widget": "fader" },
+        { "param": "Release",      "widget": "fader" },
 
         { "param": "Glide",        "widget": "knob" },
-        { "param": "Body Width",   "widget": "knob" },
-        { "param": "Attack",       "widget": "fader" },
-        { "param": "Release",      "widget": "fader" }
+        { "param": "Drone Tune",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Vel Expr",     "widget": "knob" },
+        { "param": "Out Gain",     "widget": "fader" },
+
+        "empty", "empty", "empty", "empty"
+      ]
+    },
+    {
+      "name": "PATTERNS",
+      "background": "bg_patterns.png",
+      "controls": [
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+
+        { "param": "Wobble Rate",  "widget": "knob", "overlay": "menu" },
+        { "param": "Wobble Depth", "widget": "knob" },
+        { "param": "Pocket Offs",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Tongue Snap",  "widget": "knob" }
       ]
     }
   ]
