@@ -4,14 +4,16 @@
 //
 // Signal flow:
 //   MIDI (Mono Legato Note Stack + Velocity + Pitch Bend + Mod Wheel + Aftertouch)
-//     -> Lip-Reed Exciter (Asymmetric Pulse/Saw + DriftLFO ±4 cents & PW drift
-//                          + Filtered Pink Breath Noise + Velocity Overblow Toot ~2.83x
-//                          + Soft Asymmetric Lip-Reed Waveshaper)
-//     -> 1D Waveguide Bore (Dattorro-interpolated DelayLine with phase-delay compensation,
-//                           OnePoleLP wood damping, 20 Hz OnePoleHP DC blocker, fastTanh limiter)
-//     -> Vocal Tract Formant Morphing (3-Band SVF A -> E -> I -> O -> U bank
-//                                      modulated by tempo-synced Wobble LFO + Envelope Follower + Aftertouch/CC1)
-//     -> Stereo Body Width + Out Gain -> Stereo-Linked 2 ms Lookahead Safety Limiter -> Out
+//     -> Lip-Reed Exciter (Narrow Asymmetric Pulse (PW 6-14%) + 15% Saw + DriftLFO ±4 cents & PW drift
+//                          + Filtered Pink Breath Noise + Asymmetric Lip-Reed Waveshaper)
+//     -> 1D Closed-Open Waveguide Bore (Half-period Dattorro DelayLine with phase-delay compensation,
+//                                       OnePoleLP wood damping, negative feedback for odd harmonics,
+//                                       fastTanh limiter, post-loop 20 Hz OnePoleHP DC blocker)
+//     -> Toot Overblow (~2.83x) with dedicated soft saturation, mixed post-bore with drone ducking
+//     -> Sub/Formant Split (160 Hz OnePoleLP mono subDrone; upperHarmonics -> 100% wet dual L/R
+//                           3-band SVF A-E-I-O-U formant banks with F2/F3 stereo spread,
+//                           modulated by asymmetric percussive Wobble + envelope follower + CC1/AT)
+//     -> Out Gain -> Stereo-Linked 2 ms Lookahead Safety Limiter -> Out
 
 #include "mpc_plugin.h"
 #include "dsp/adsr.h"
@@ -133,17 +135,22 @@ public:
         }
         lastMorph_ = -1.0f;
         lastFocus_ = -1.0f;
+        lastF23Scale_ = -1.0f;
     }
 
-    void update(float morph01, float focus01) noexcept
+    void update(float morph01, float focus01, float f23Scale = 1.0f) noexcept
     {
         const float m = mpc::clamp(morph01, 0.0f, 1.0f);
         const float f = mpc::clamp(focus01, 0.0f, 1.0f);
-        if (std::fabs(m - lastMorph_) < 1.0e-3f && std::fabs(f - lastFocus_) < 1.0e-3f) {
+        const float s = mpc::clamp(f23Scale, 0.90f, 1.15f);
+        if (std::fabs(m - lastMorph_) < 1.0e-3f
+            && std::fabs(f - lastFocus_) < 1.0e-3f
+            && std::fabs(s - lastF23Scale_) < 1.0e-4f) {
             return;
         }
         lastMorph_ = m;
         lastFocus_ = f;
+        lastF23Scale_ = s;
 
         // Formant frequencies A -> E -> I -> O -> U
         static constexpr float kFormants[5][3] = {
@@ -160,24 +167,26 @@ public:
         const float qRes = mpc::clamp(0.84f + f * 0.12f, 0.80f, 0.97f);
 
         for (int k = 0; k < 3; ++k) {
-            const float fk = kFormants[idx][k] + (kFormants[idx + 1][k] - kFormants[idx][k]) * frac;
+            float fk = kFormants[idx][k] + (kFormants[idx + 1][k] - kFormants[idx][k]) * frac;
+            if (k >= 1) fk *= s; // stereo decorrelation shifts F2/F3 on R channel
             bands_[k].set(fk, qRes);
         }
     }
 
-    float process(float x, float formantBlend) noexcept
+    // 100% wet formant bank (sub-bass bypasses externally via 160 Hz LP split)
+    float process(float x) noexcept
     {
         const float f0 = bands_[0].process(x, SVF::Mode::Bandpass);
         const float f1 = bands_[1].process(x, SVF::Mode::Bandpass);
         const float f2 = bands_[2].process(x, SVF::Mode::Bandpass);
-        const float vocal = 0.50f * (1.20f * f0 + 0.85f * f1 + 0.45f * f2);
-        return x * (1.0f - 0.55f * formantBlend) + vocal * (0.45f + 0.85f * formantBlend);
+        return 0.50f * (1.20f * f0 + 0.85f * f1 + 0.45f * f2);
     }
 
 private:
     SVF bands_[3];
     float lastMorph_ = -1.0f;
     float lastFocus_ = -1.0f;
+    float lastF23Scale_ = -1.0f;
 };
 
 // Stereo-linked 2 ms lookahead brickwall ceiling limiter
@@ -317,15 +326,15 @@ public:
         breathFilter_.setSampleRate(sr_);
         breathFilter_.set(1100.0f, 0.35f);
 
-        // Max bore period: ~20 Hz lowest drone -> sr / 20 + margin
+        // Max bore half-period: ~20 Hz lowest drone -> sr / 20 + margin
         boreDelay_.prepare((int)(sr_ / 18.0) + 16);
-        // Stereo body decorrelation short acoustic delay (~1.8 ms max)
-        widthDelay_.prepare((int)(sr_ * 0.004) + 8);
         boreDampLp_.setCutoff(2200.0f, sr_);
-        boreDcBlocker_.setCutoff(20.0f, sr_); // prevents DC accumulation inside nonlinear bore loop
-        excDcBlocker_.prepare(sr_, 20.0f);    // removes asymmetric pulse & u^2 lip-reed DC before bore mix
+        subLp_.setCutoff(160.0f, sr_);         // 160 Hz mono sub-bass / upper-harmonics split
+        boreDcBlocker_.setCutoff(20.0f, sr_);  // applied post-bore so loop phase stays intact
+        excDcBlocker_.prepare(sr_, 20.0f);     // removes asymmetric pulse & u^2 lip-reed DC before bore mix
 
-        formants_.prepare(sr_);
+        formantsL_.prepare(sr_);
+        formantsR_.prepare(sr_);
         limiter_.prepare(sr_);
         ampEnv_.setSampleRate(sr_);
         wobbleLfo_.setSampleRate(sr_);
@@ -360,11 +369,12 @@ public:
         driftLfo_.reset();
         breathFilter_.reset();
         boreDelay_.reset();
-        widthDelay_.reset();
         boreDampLp_.reset();
+        subLp_.reset();
         boreDcBlocker_.reset();
         excDcBlocker_.reset();
-        formants_.reset();
+        formantsL_.reset();
+        formantsR_.reset();
         limiter_.reset();
         ampEnv_.reset();
         wobbleLfo_.reset();
@@ -405,7 +415,13 @@ public:
         boreDampLp_.setCutoff(dampHz, sr_);
         const float lpAlpha = clamp(1.0f - std::exp(-2.0f * 3.14159265f * dampHz / (float)sr_), 0.02f, 1.0f);
         const float lpPhaseDelaySamples = clamp((1.0f - lpAlpha) / lpAlpha, 0.0f, 12.0f);
-        const float boreFbGain = 0.82f - 0.14f * boreDamp01;
+        const float boreFbGain = 0.65f - 0.20f * boreDamp01;
+
+        // Stereo decorrelation: shift F2/F3 on R channel by +3%..+5% (0% when width01 == 0)
+        const float rShift = (width01 < 0.1f)
+            ? (width01 * 10.0f * 0.03f)
+            : (0.03f + (width01 - 0.1f) * (0.02f / 0.9f));
+        const float f23ScaleR = 1.0f + rShift;
 
         // Tempo-synced formant wobble LFO (1/2 .. 1/32, aligned with host PPQ when playing)
         static constexpr float kWobbleBeats[9] = {
@@ -421,7 +437,6 @@ public:
 
         // Sample-accurate MIDI dispatch interleaved with audio rendering
         int midiIdx = 0;
-        const float widthDelaySamples = clamp(0.00055f * (float)sr_ * (0.3f + 0.7f * width01), 1.0f, (float)widthDelay_.maxDelay());
 
         for (int s = 0; s < n; ++s) {
             while (midiIdx < ctx.numMidiEvents && ctx.midi[midiIdx].sampleOffset <= s) {
@@ -440,7 +455,6 @@ public:
                 tootTransient_ = 0.0f;
                 bodyEnv_ *= 0.99f;
                 boreDelay_.write(0.0f);
-                widthDelay_.write(0.0f);
                 float L = 0.0f, R = 0.0f;
                 limiter_.processFrame(L, R);
                 outL[s] = L;
@@ -451,69 +465,87 @@ public:
             // Control-rate pitch & filter updates every 16 samples
             const float glideNote = noteSmoother_.process();
             const float drift = driftLfo_.process();
-            const float wobbleVal = wobbleLfo_.process(); // -1..1
+
+            // Asymmetric percussive cheek/tongue wobble envelope (fast rise, concave decay)
+            wobbleLfo_.process();
+            const float wp = wobbleLfo_.phase();
+            float wobbleEnv = 0.0f;
+            if (wp < 0.14f) {
+                const float t = wp * (1.0f / 0.14f);
+                wobbleEnv = t * t * (3.0f - 2.0f * t);
+            } else {
+                const float d = (1.0f - wp) * (1.0f / 0.86f);
+                wobbleEnv = d * d * (0.7f + 0.3f * d);
+            }
 
             if ((s & 15) == 0) {
                 const float rawHz = mpc::noteToHz(glideNote + tuneSt + pitchBendSt_);
                 const float droneHz = mpc::clamp(rawHz * (1.0f + drift * 0.0023f), 24.0f, 540.0f);
-                borePeriodSamples_ = std::max(2.0f, ((float)sr_ / droneHz) - lpPhaseDelaySamples);
+                boreHalfPeriodSamples_ = std::max(2.0f, (0.5f * (float)sr_ / droneHz) - lpPhaseDelaySamples);
 
                 pulseOsc_.setFrequency(droneHz);
                 sawOsc_.setFrequency(droneHz);
-                curPulsePw_ = mpc::clamp(0.18f + 0.055f * drift, 0.08f, 0.30f);
+                curPulsePw_ = mpc::clamp(0.10f + 0.04f * drift, 0.06f, 0.14f);
                 pulseOsc_.setPulseWidth(curPulsePw_);
 
                 // Classic didgeridoo blown overtone ("toot") around a 10th-11th above fundamental
                 tootOsc_.setFrequency(mpc::clamp(droneHz * 2.828f, 40.0f, 2200.0f));
 
-                // Circular-breathing formant sweep: manual base + LFO + envelope follower + aftertouch/CC1
+                // Circular-breathing formant sweep: manual base + percussive LFO + env follower + CC1/AT
                 const float exprBoost = 0.35f * controllers_.modWheel() + 0.40f * controllers_.aftertouch();
-                const float lfoSweep = wobbleDepth01 * (0.45f * wobbleVal + 0.25f * bodyEnv_);
+                const float lfoSweep = wobbleDepth01 * (0.65f * wobbleEnv + 0.20f * bodyEnv_);
                 const float morphPos = mpc::clamp(baseVowel + lfoSweep + exprBoost, 0.0f, 1.0f);
                 const float focus = mpc::clamp(0.42f + 0.45f * baseBreath + 0.25f * wobbleDepth01, 0.0f, 1.0f);
-                formants_.update(morphPos, focus);
+                formantsL_.update(morphPos, focus, 1.0f);
+                formantsR_.update(morphPos, focus, f23ScaleR);
             }
 
-            // Stage 1: Lip-Reed Exciter (DC-compensated narrow pulse + saw + filtered pink breath + toot)
+            // Stage 1: Lip-Reed Exciter (DC-compensated narrow pulse + 15% saw + filtered pink breath)
             const float breathAmt = mpc::clamp(baseBreath + 0.35f * controllers_.aftertouch(), 0.0f, 1.0f);
             const float dcFreePulse = pulseOsc_.process() - (2.0f * curPulsePw_ - 1.0f);
-            const float rawExc = 0.56f * dcFreePulse + 0.44f * sawOsc_.process();
+            const float rawExc = 0.85f * dcFreePulse + 0.15f * sawOsc_.process();
             const float breathNz = breathFilter_.process(pink_.process(), SVF::Mode::Bandpass) * (0.10f + 0.55f * breathAmt);
 
-            tootTransient_ *= tootDecayCoef_;
-            const float tootAmt = mpc::clamp(baseToot * 0.45f + tootTransient_ * velNorm_ * (0.25f + 0.85f * baseToot), 0.0f, 1.0f);
-            const float tootWave = tootOsc_.process() * tootAmt * 0.65f;
-
-            // Asymmetric lip-reed growl saturation + 20 Hz DC block
+            // Asymmetric lip-reed growl saturation + 20 Hz DC block (toot kept out to prevent IM)
             const float lipDrive = 1.15f + 2.25f * breathAmt;
-            const float u = (rawExc + breathNz + tootWave) * lipDrive;
+            const float u = (rawExc + breathNz) * lipDrive;
             const float exciter = excDcBlocker_.process(fastTanh(u + 0.16f * u * u));
 
-            // Stage 2: 1D Waveguide Bore (DelayLine + LP damp + 20 Hz DC blocker + fastTanh)
-            const float boreTap = boreDelay_.readAllpass(borePeriodSamples_);
+            // Stage 2: 1D Closed-Open Waveguide Bore (half-period negative feedback + LP damp; DC block post-loop)
+            const float boreTap = boreDelay_.readAllpass(boreHalfPeriodSamples_);
             const float damped = boreDampLp_.process(boreTap);
-            const float dcClean = boreDcBlocker_.process(damped);
-            const float loopSample = fastTanh((exciter * 0.44f + dcClean * boreFbGain));
+            const float loopSample = fastTanh(exciter * 0.45f - damped * boreFbGain);
             boreDelay_.write(loopSample);
 
-            const float boreOut = 0.38f * exciter + 0.72f * dcClean;
+            const float boreOut = boreDcBlocker_.process(0.38f * exciter + 0.72f * damped);
+
+            // Stage 3: Post-bore Toot (dedicated soft saturation + drone ducking) & Sub/Formant Split
+            tootTransient_ *= tootDecayCoef_;
+            const float tootAmt = mpc::clamp(baseToot * 0.45f + tootTransient_ * velNorm_ * (0.25f + 0.85f * baseToot), 0.0f, 1.0f);
+            const float tootSat = fastTanh(tootOsc_.process() * (1.25f + 0.75f * tootAmt)) * tootAmt * 0.55f;
+            const float droneDuck = 1.0f - 0.35f * mpc::clamp(tootTransient_ * (0.2f + 0.8f * baseToot), 0.0f, 1.0f);
+            const float boreDucked = boreOut * droneDuck;
 
             // Update dynamic formant envelope follower from waveguide body energy
-            const float boreAbs = std::fabs(boreOut);
+            const float boreAbs = std::fabs(boreDucked);
             bodyEnv_ = (boreAbs > bodyEnv_)
                 ? (envAtkCoef_ * (bodyEnv_ - boreAbs) + boreAbs)
                 : (envRelCoef_ * (bodyEnv_ - boreAbs) + boreAbs);
 
-            // Stage 3: Vocal Tract Formant Morphing + slight cheek-puff AM
-            const float puffGain = 1.0f + wobbleDepth01 * 0.16f * wobbleVal;
-            const float vocalMono = formants_.process(boreOut, 0.55f + 0.45f * wobbleDepth01) * puffGain;
+            // Split mono 160 Hz sub-bass from upper harmonics; formants run 100% wet in stereo
+            const float subDrone = subLp_.process(boreDucked);
+            const float upperHarmonics = boreDucked - subDrone;
+            const float formantsOutL = formantsL_.process(upperHarmonics);
+            const float formantsOutR = formantsR_.process(upperHarmonics);
 
-            // Stage 4: Stereo acoustic width, amplitude gate, master gain, and lookahead safety ceiling
-            const float shaped = vocalMono * 0.52f * amp * (0.65f + 0.35f * velNorm_) * outGain;
-            const float delayedSide = widthDelay_.process(shaped, widthDelaySamples);
-            const float widthSpread = 0.35f * width01;
-            float L = shaped + widthSpread * (delayedSide - shaped * 0.6f);
-            float R = shaped - widthSpread * (delayedSide - shaped * 0.6f);
+            const float puffGain = 1.0f + wobbleDepth01 * 0.22f * (wobbleEnv - 0.25f);
+            const float vocalL = (subDrone * 1.15f + formantsOutL * 1.4f) * puffGain + tootSat;
+            const float vocalR = (subDrone * 1.15f + formantsOutR * 1.4f) * puffGain + tootSat;
+
+            // Stage 4: Amplitude gate, master gain, and lookahead safety ceiling
+            const float gainScale = 0.52f * amp * (0.65f + 0.35f * velNorm_) * outGain;
+            float L = vocalL * gainScale;
+            float R = vocalR * gainScale;
 
             limiter_.processFrame(L, R);
             if (std::isnan(L) || std::isinf(L)) L = 0.0f;
@@ -634,11 +666,11 @@ private:
     DriftLFO driftLfo_;
     PinkNoise pink_{0x2468ACE0u};
     SVF breathFilter_;
-    DelayLine boreDelay_, widthDelay_;
-    OnePoleLP boreDampLp_;
+    DelayLine boreDelay_;
+    OnePoleLP boreDampLp_, subLp_;
     OnePoleHP boreDcBlocker_;
     DCBlocker excDcBlocker_;
-    VocalTractFormants formants_;
+    VocalTractFormants formantsL_, formantsR_;
     SafetyLimiter limiter_;
     ADSR ampEnv_;
     LFO wobbleLfo_;
@@ -653,8 +685,8 @@ private:
     int currentNote_ = -1;
     float velNorm_ = 0.8f;
     float pitchBendSt_ = 0.0f;
-    float curPulsePw_ = 0.18f;
-    float borePeriodSamples_ = 600.0f;
+    float curPulsePw_ = 0.10f;
+    float boreHalfPeriodSamples_ = 300.0f;
     float tootTransient_ = 0.0f;
     float tootDecayCoef_ = 0.9998f;
     float bodyEnv_ = 0.0f;

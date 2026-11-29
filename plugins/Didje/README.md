@@ -4,10 +4,10 @@ Physical-modeling and vocal-tract formant-morphing didgeridoo synthesizer for Ak
 
 ## Signal Path
 
-1. **Lip-Reed Exciter:** Asymmetrical narrow pulse + saw oscillator modulated by `DriftLFO` (`±4` cents organic pitch drift and pulse-width drift), mixed with bandpass-filtered pink breath noise and a velocity-triggered overblow harmonic ("toot" at `~2.828x` fundamental), shaped through an asymmetric `fastTanh` lip-reed waveshaper.
-2. **1D Waveguide Bore:** Pitch-tracked `DelayLine` (Dattorro allpass interpolation) with phase-delay compensation for accurate tuning across registers, `OnePoleLP` woody damping, `20 Hz` `OnePoleHP` DC blocker inside the feedback loop, and soft saturation.
-3. **Vocal Tract Formant Bank:** 3-band parallel SVF formant resonator (`A → E → I → O → U`) swept smoothly by **Vowel Morph**, tempo-synced **Wobble LFO**, envelope follower, and MIDI Aftertouch / Mod Wheel (CC 1).
-4. **Output Stage:** Stereo acoustic width dispersion, **Out Gain**, and a stereo-linked 2 ms lookahead `-0.5 dBFS` safety ceiling limiter.
+1. **Lip-Reed Exciter:** Narrow asymmetric pulse (`6–14%` PW) + `15%` saw oscillator modulated by `DriftLFO` (`±4` cents organic pitch drift and pulse-width drift), mixed with bandpass-filtered pink breath noise and shaped through an asymmetric `fastTanh` lip-reed waveshaper.
+2. **1D Closed-Open Waveguide Bore:** Pitch-tracked half-period `DelayLine` (Dattorro allpass interpolation) with phase-delay compensation, `OnePoleLP` woody damping, negative feedback (`0.45–0.65`) to reinforce odd harmonics, `fastTanh` saturation, and post-loop `20 Hz` `OnePoleHP` DC blocker.
+3. **Overblow Toot & Sub/Formant Split:** Velocity-triggered overblow (`~2.828x` fundamental) with dedicated soft saturation mixed post-bore while ducking the drone on transients; `160 Hz` `OnePoleLP` keeps the sub-bass strictly mono at the center while upper harmonics feed dual `L`/`R` 3-band SVF formant banks (`A → E → I → O → U`, `100%` wet) with `+3–5%` stereo F2/F3 offset, swept by an asymmetric percussive **Wobble LFO**, envelope follower, and MIDI Aftertouch / Mod Wheel (CC 1).
+4. **Output Stage:** **Out Gain** and a stereo-linked 2 ms lookahead `-0.5 dBFS` safety ceiling limiter.
 
 ## Controls (`DIDJE` Page — 12 Parameters)
 
