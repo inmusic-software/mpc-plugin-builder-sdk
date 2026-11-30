@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 //
-// Signal flow (v1.2 — Aether Edition):
+// Signal flow (v1.2.1 — Aether Edition):
 //   MIDI (16-Note Mono Legato Stack + Velocity + Pitch Bend + Mod Wheel + Channel Aftertouch)
 //     -> 24-Pattern Circular-Breathing Phrase Engine (PPQ-locked + Pocket Offset + Tongue Snap + Sniff Chuff)
 //     -> Lip-Reed & Throat Exciter:
@@ -11,14 +11,14 @@
 //          * Bandpass Pink Breath + Nasal Inhale Sniff Chuff + Asymmetric Lip-Reed Waveshaper + 20 Hz DC block
 //          * Velocity/Accent Physical Tongue-Slap impulse injected directly into the waveguide
 //     -> 1D Conical/Cylindrical Waveguide Bore (Eucalypt / Cylinder / Bell Horn / Deep Log):
-//          * Half-period Dattorro Allpass DelayLine + phase-delay-compensated OnePoleLP wood damping
+//          * Half-period DelayLine (per-sample ramped; linear/allpass crossfaded on fast pitch sweeps) + OnePoleLP wood damping
 //          * Odd-harmonic negative feedback + conical flare asymmetry + post-loop 20 Hz OnePoleHP DC block
 //     -> Post-Bore Overblow Toot (10th / 11th / 12th / 2nd Hoot) with soft saturation & transient drone ducking
 //     -> 160 Hz Sub / Formant Split:
-//          * Strictly mono center SubDrone + phase-locked -1 Oct Sub Weight reinforcement
+//          * Strictly mono center SubDrone + zero-crossing PLL phase-locked -1 Oct Sub Weight reinforcement
 //          * 100% wet Dual Stereo 3-Band SVF Formants (A-E-I-O-U) with +3..5% R-channel F2/F3 spread
 //     -> Stereo Acoustic Body Space (Dry / Wood / Cave / Aether, >180 Hz high-passed)
-//     -> Full ADSR Contour + Out Gain + Stereo-Linked 2 ms Lookahead -0.5 dBFS Safety Limiter -> Out
+//     -> Full ADSR Contour + Out Gain + Stereo-Linked 2 ms Lookahead-Aligned -0.5 dBFS Safety Limiter -> Out
 //     -> ~30 Hz Throttled Live Telemetry (Viz Breath & Viz Vowel)
 
 #include "mpc_plugin.h"
@@ -256,13 +256,6 @@ public:
         }
     }
 
-    void setDrive(float drive) noexcept
-    {
-        for (int k = 0; k < 3; ++k) {
-            bands_[k].setDrive(drive);
-        }
-    }
-
     float process(float x) noexcept
     {
         const float f0 = bands_[0].process(x, SVF::Mode::Bandpass);
@@ -404,11 +397,16 @@ class SafetyLimiter
 public:
     void prepare(double sampleRate)
     {
-        const int lookahead = mpc::clamp((int)(0.002 * sampleRate), 1, 256);
-        bufL_.assign((size_t)(lookahead + 1), 0.0f);
-        bufR_.assign((size_t)(lookahead + 1), 0.0f);
+        const double sr = std::max(sampleRate, 1.0);
+        lookahead_ = mpc::clamp((int)(0.002 * sr), 1, 256);
+        bufL_.assign((size_t)(lookahead_ + 1), 0.0f);
+        bufR_.assign((size_t)(lookahead_ + 1), 0.0f);
         ceilGain_ = dbToGain(-0.5f);
-        relCoef_ = std::exp(-1.0f / (float(std::max(sampleRate, 1.0)) * 0.080f));
+        // Match attack slew (~4*tau = 2.0 ms) to the lookahead window so gain reduction
+        // reaches full depth right as a sharp transient exits the delay line (no pre-ducking).
+        atkCoef_ = 1.0f - std::exp(-1.0f / (float(sr) * 0.00048f));
+        relSlewCoef_ = 1.0f - std::exp(-1.0f / (float(sr) * 0.0040f));
+        relCoef_ = std::exp(-1.0f / (float(sr) * 0.080f));
         reset();
     }
 
@@ -417,7 +415,9 @@ public:
         std::fill(bufL_.begin(), bufL_.end(), 0.0f);
         std::fill(bufR_.begin(), bufR_.end(), 0.0f);
         writeIdx_ = 0;
+        holdTimer_ = 0;
         env_ = 0.0f;
+        nextPeak_ = 0.0f;
         smoothedGR_ = 1.0f;
     }
 
@@ -433,23 +433,48 @@ public:
         writeIdx_ = rIdx;
 
         const float absPeak = std::max(std::fabs(left), std::fabs(right));
-        env_ = (absPeak > env_) ? absPeak : (absPeak + relCoef_ * (env_ - absPeak));
+        if (absPeak >= env_) {
+            env_ = absPeak;
+            holdTimer_ = lookahead_;
+            nextPeak_ = 0.0f;
+        } else if (holdTimer_ > 0) {
+            if (absPeak > nextPeak_) nextPeak_ = absPeak;
+            if (--holdTimer_ == 0) {
+                env_ = std::max(nextPeak_, absPeak + relCoef_ * (env_ - absPeak));
+                nextPeak_ = 0.0f;
+            }
+        } else {
+            env_ = absPeak + relCoef_ * (env_ - absPeak);
+        }
         if (env_ < 1.0e-6f) env_ = 0.0f;
 
         const float targetGR = (env_ > ceilGain_ && env_ > 1.0e-5f) ? (ceilGain_ / env_) : 1.0f;
-        smoothedGR_ += 0.25f * (targetGR - smoothedGR_);
+        const float slewCoef = (targetGR < smoothedGR_) ? atkCoef_ : relSlewCoef_;
+        smoothedGR_ += slewCoef * (targetGR - smoothedGR_);
         if (std::isnan(smoothedGR_) || std::isinf(smoothedGR_)) smoothedGR_ = 1.0f;
 
         left = dL * smoothedGR_;
         right = dR * smoothedGR_;
+        const float outPeak = std::max(std::fabs(left), std::fabs(right));
+        if (outPeak > ceilGain_) {
+            const float catchGain = ceilGain_ / outPeak;
+            left *= catchGain;
+            right *= catchGain;
+            smoothedGR_ *= catchGain;
+        }
     }
 
 private:
     std::vector<float> bufL_, bufR_;
+    int lookahead_ = 88;
     int writeIdx_ = 0;
+    int holdTimer_ = 0;
     float env_ = 0.0f;
+    float nextPeak_ = 0.0f;
     float smoothedGR_ = 1.0f;
     float ceilGain_ = 0.944f;
+    float atkCoef_ = 0.034f;
+    float relSlewCoef_ = 0.0056f;
     float relCoef_ = 0.9997f;
 };
 
@@ -505,7 +530,7 @@ public:
         i.name = "Didje";
         i.vendor = "PhilippeBack";
         i.uniqueId = MPC_FOURCC('D', 'd', 'j', '1');
-        i.version = 1200;
+        i.version = 1201;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -608,6 +633,7 @@ public:
         boreDelay_.prepare((int)(sr_ / 18.0) + 16);
         boreDampLp_.setCutoff(2200.0f, sr_);
         subLp_.setCutoff(160.0f, sr_);
+        subTrigLp_.setCutoff(120.0f, sr_);
         wobbleSlew_.setCutoff(40.0f, sr_);
         boreDcBlocker_.setCutoff(20.0f, sr_);
         excDcBlocker_.prepare(sr_, 20.0f);
@@ -624,6 +650,9 @@ public:
         slapPitchDecayCoef_ = std::exp(-1.0f / (float(sr_) * 0.024f)); // ~24 ms mouth-cavity pitch thump
         slapClickDecayCoef_ = std::exp(-1.0f / (float(sr_) * 0.012f)); // ~12 ms resonant hardwood palate knock
         barkDecayCoef_ = std::exp(-1.0f / (float(sr_) * 0.092f));
+        boreLinAtkCoef_ = 1.0f - std::exp(-1.0f / (float(sr_) * 0.0006f));
+        boreLinRelCoef_ = std::exp(-1.0f / (float(sr_) * 0.0060f));
+        subPllSlewCoef_ = 1.0f - std::exp(-1.0f / (float(sr_) * 0.0200f));
 
         noteSmoother_.setTime(20.0f, sr_);
         outGainSmoother_.setTime(15.0f, sr_);
@@ -668,6 +697,7 @@ public:
         boreDelay_.reset();
         boreDampLp_.reset();
         subLp_.reset();
+        subTrigLp_.reset();
         wobbleSlew_.reset();
         boreDcBlocker_.reset();
         excDcBlocker_.reset();
@@ -677,6 +707,25 @@ public:
         limiter_.reset();
         ampEnv_.reset();
         controllers_.reset();
+
+        const float initLipDrive01 = get(kLipDrive) * 0.01f;
+        const float initEdge = mpc::clamp((initLipDrive01 - 0.20f) * 1.25f, 0.0f, 1.0f);
+        const float initEdgeSq = initEdge * initEdge;
+        postDrive_ = 1.0f + 2.4f * initEdgeSq;
+        postComp_ = 1.0f / ((1.0f + 1.05f * initEdgeSq) * (0.88f + 0.36f * initLipDrive01));
+
+        snapBoreDelay_ = true;
+        forceCtrlUpdate_ = true;
+        boreHalfPeriodSamples_ = 300.0f;
+        boreDelayInc_ = 0.0f;
+        boreLinMix_ = 0.0f;
+        curBorePeriodSamples_ = 600.0f;
+        prevSubTrig_ = 0.0f;
+        subPosPeak_ = 0.0f;
+        subNegPeak_ = 0.0f;
+        subEdgeSamples_ = 0;
+        subPhaseOffset_ = 0.0f;
+        subPhaseRemaining_ = 0.0f;
 
         noteSmoother_.snap(38.0f);
         outGainSmoother_.snap(dbToGain(get(kOutGain)));
@@ -791,12 +840,17 @@ public:
         }
 
         int midiIdx = 0;
+        int ctrlRemaining = 0;
         float blockPeakBreath = 0.0f;
         float lastMorphViz = get(kVowelMorph) * 0.01f;
 
         for (int s = 0; s < n; ++s) {
             while (midiIdx < ctx.numMidiEvents && ctx.midi[midiIdx].sampleOffset <= s) {
                 handleMidi(ctx.midi[midiIdx++], glideMs, velExpr01, ctx.transport.playing, pocketOffs, phrase.length);
+            }
+            if (forceCtrlUpdate_) {
+                ctrlRemaining = 0;
+                forceCtrlUpdate_ = false;
             }
 
             controllers_.tick();
@@ -815,6 +869,10 @@ public:
                 slapPitchEnv_ = 0.0f;
                 slapClickEnv_ = 0.0f;
                 barkTransient_ = 0.0f;
+                boreDelayInc_ = 0.0f;
+                boreLinMix_ = 0.0f;
+                snapBoreDelay_ = true;
+                subPhaseRemaining_ = 0.0f;
                 bodyEnv_ *= 0.99f;
                 boreDelay_.write(0.0f);
                 float L = 0.0f, R = 0.0f;
@@ -851,6 +909,10 @@ public:
                 const float trigAmt = stepAcc * wobbleDepth01;
                 slapPitchEnv_ = std::max(slapPitchEnv_, snapAmt01 * trigAmt * 0.85f);
                 slapClickEnv_ = std::max(slapClickEnv_, snapAmt01 * trigAmt * 0.90f);
+                if (slapPitchEnv_ > 0.015f) {
+                    boreLinMix_ = 1.0f;
+                    ctrlRemaining = 0;
+                }
                 if (throatMode == 3) {
                     barkTransient_ = std::max(barkTransient_, trigAmt * 0.75f);
                 }
@@ -868,13 +930,24 @@ public:
             slapPitchEnv_ *= slapPitchDecayCoef_;
             slapClickEnv_ *= slapClickDecayCoef_;
 
-            // Fast 4-sample pitch update during active tongue-slap pitch kick, 16-sample otherwise
-            const int ctrlMask = (slapPitchEnv_ > 0.015f) ? 3 : 15;
-            if ((s & ctrlMask) == 0) {
+            // Fast 4-sample control update during active tongue-slap pitch sweep (16-sample otherwise),
+            // paired with per-sample linear ramping of boreHalfPeriodSamples_ for zero zipper noise.
+            if (ctrlRemaining <= 0) {
+                const int nextCtrlSpan = std::max(1, std::min((slapPitchEnv_ > 0.005f) ? 4 : 16, n - s));
+                ctrlRemaining = nextCtrlSpan;
+
                 const float pitchSnapSt = slapPitchEnv_ * 11.0f; // up to +11 st intra-oral pressure thump
                 const float rawHz = mpc::noteToHz(glideNote + tuneSt + pitchBendSt_ + pitchSnapSt);
                 const float droneHz = mpc::clamp(rawHz * (1.0f + drift * 0.0023f), 24.0f, 580.0f);
-                boreHalfPeriodSamples_ = std::max(2.0f, (0.5f * (float)sr_ / droneHz) - lpPhaseDelaySamples);
+                curBorePeriodSamples_ = (float)sr_ / droneHz;
+                const float targetBoreDelay = std::max(2.0f, 0.5f * curBorePeriodSamples_ - lpPhaseDelaySamples);
+                if (snapBoreDelay_) {
+                    boreHalfPeriodSamples_ = targetBoreDelay;
+                    boreDelayInc_ = 0.0f;
+                    snapBoreDelay_ = false;
+                } else {
+                    boreDelayInc_ = (targetBoreDelay - boreHalfPeriodSamples_) / (float)nextCtrlSpan;
+                }
 
                 pulseOsc_.setFrequency(droneHz);
                 sawOsc_.setFrequency(droneHz);
@@ -892,6 +965,12 @@ public:
 
                 tootOsc_.setFrequency(mpc::clamp(droneHz * tootRatio, 40.0f, 3400.0f));
                 slapFilter_.set(680.0f + 1650.0f * slapClickEnv_, 0.66f + 0.18f * snapAmt01);
+
+                // Hoist post-formant drive & reciprocal loudness compensation to control rate
+                const float ctrlEdge = mpc::clamp((lipDrive01 - 0.20f) * 1.25f, 0.0f, 1.0f);
+                const float ctrlEdgeSq = ctrlEdge * ctrlEdge;
+                postDrive_ = 1.0f + 2.4f * ctrlEdgeSq;
+                postComp_ = 1.0f / ((1.0f + 1.05f * ctrlEdgeSq) * (0.88f + 0.36f * lipDrive01));
 
                 // Formant sweep: manual base + phrase vowel throw + tongue-slap vowel whip + sniff pinch + CC1/AT
                 const float exprBoost = 0.35f * controllers_.modWheel() + 0.40f * controllers_.aftertouch();
@@ -941,7 +1020,21 @@ public:
             const float woodKnock = fastTanh(slapFilter_.process(rawClick, SVF::Mode::Bandpass) * 1.6f) * 0.68f;
 
             // Stage 2: 1D Closed-Open / Conical Waveguide Bore
-            const float boreTap = boreDelay_.readAllpass(boreHalfPeriodSamples_);
+            // Smooth per-sample delay ramping + crossfade to readLinear during fast Tongue-Slap / glide sweeps
+            // prevents 1st-order allpass integer-boundary state chirps inside the feedback loop.
+            boreHalfPeriodSamples_ += boreDelayInc_;
+            --ctrlRemaining;
+            if (slapPitchEnv_ > 0.005f || std::fabs(boreDelayInc_) > 0.025f) {
+                boreLinMix_ += boreLinAtkCoef_ * (1.0f - boreLinMix_);
+            } else {
+                boreLinMix_ *= boreLinRelCoef_;
+                if (boreLinMix_ < 1.0e-4f) boreLinMix_ = 0.0f;
+            }
+            float boreTap = boreDelay_.readAllpass(boreHalfPeriodSamples_);
+            if (boreLinMix_ > 0.0f) {
+                const float tapLin = boreDelay_.readLinear(boreHalfPeriodSamples_);
+                boreTap += boreLinMix_ * (tapLin - boreTap);
+            }
             const float damped = boreDampLp_.process(boreTap);
             const float loopSample = fastTanh((exciter * 0.45f + woodKnock * 0.55f)
                                               - damped * boreFbGain
@@ -963,9 +1056,33 @@ public:
                 ? (envAtkCoef_ * (bodyEnv_ - boreAbs) + boreAbs)
                 : (envRelCoef_ * (bodyEnv_ - boreAbs) + boreAbs);
 
-            // Sub-bass split: strictly mono center + phase-locked -1 Oct reinforcement
+            // Sub-bass split: strictly mono center + zero-crossing PLL phase-locked -1 Oct reinforcement
             const float subSplit = subLp_.process(boreDucked);
-            const float subOct = subOsc_.process() * (0.36f * std::max(0.0f, subWeight - 0.25f)) * droneDuck;
+            const float trigSig = subTrigLp_.process(subSplit);
+            ++subEdgeSamples_;
+            if (trigSig > subPosPeak_) subPosPeak_ = trigSig;
+            if (trigSig < subNegPeak_) subNegPeak_ = trigSig;
+            const int minSubEdge = std::max(8, (int)(0.65f * curBorePeriodSamples_));
+            if (prevSubTrig_ <= 0.0f && trigSig > 0.0f && subEdgeSamples_ >= minSubEdge
+                && (subPosPeak_ - subNegPeak_) > 2.0e-3f) {
+                const float p = wrapPhase(subOsc_.phase() + subPhaseOffset_);
+                // Symmetric modulo-0.5 cycle phase error keeps positive and negative sub-octave
+                // half-cycles equal in duration (zero DC offset even under strong bore asymmetry).
+                const float modHalf = p - 0.5f * std::floor(p * 2.0f);
+                const float err = (modHalf > 0.25f) ? (modHalf - 0.5f) : modHalf;
+                subPhaseRemaining_ = mpc::clamp(-0.25f * err, -0.12f, 0.12f);
+                subEdgeSamples_ = 0;
+                subPosPeak_ = 0.0f;
+                subNegPeak_ = 0.0f;
+            } else if (subEdgeSamples_ > minSubEdge * 3) {
+                subPhaseRemaining_ *= 0.995f;
+            }
+            prevSubTrig_ = trigSig;
+            const float dSubPhi = subPhaseRemaining_ * subPllSlewCoef_;
+            subPhaseOffset_ = wrapPhase(subPhaseOffset_ + dSubPhi);
+            subPhaseRemaining_ -= dSubPhi;
+
+            const float subOct = subOsc_.process(subPhaseOffset_) * (0.36f * std::max(0.0f, subWeight - 0.25f)) * droneDuck;
             const float subGain = (0.78f + 0.95f * subWeight) * subModelScale;
             const float subMono = subSplit * subGain + subOct;
 
@@ -975,10 +1092,8 @@ public:
             const float buzzShaped = (preFormDrive > 1.02f) ? (fastTanh(buzzRaw * preFormDrive) * (1.0f + 0.35f * lipDrive01)) : buzzRaw;
             const float rawFormL = formantsL_.process(buzzShaped);
             const float rawFormR = formantsR_.process(buzzShaped);
-            const float postDrive = 1.0f + 2.4f * edgeBlend * edgeBlend;
-            const float postComp  = 1.0f / ((1.0f + 1.05f * edgeBlend * edgeBlend) * (0.88f + 0.36f * lipDrive01));
-            const float formantsOutL = fastTanh(rawFormL * postDrive) * postComp;
-            const float formantsOutR = fastTanh(rawFormR * postDrive) * postComp;
+            const float formantsOutL = fastTanh(rawFormL * postDrive_) * postComp_;
+            const float formantsOutR = fastTanh(rawFormR * postDrive_) * postComp_;
 
             // Tongue Snap deepens rhythmic mouth-occlusion between strokes and snaps open on accents
             const float snapGate = 1.0f - (wobbleDepth01 * snapAmt01 * 0.58f * (1.0f - wobbleEnv));
@@ -1118,6 +1233,14 @@ private:
                     tootOsc_.resetPhase();
                     boreDcBlocker_.reset();
                     excDcBlocker_.reset();
+                    subTrigLp_.reset();
+                    snapBoreDelay_ = true;
+                    prevSubTrig_ = 0.0f;
+                    subPosPeak_ = 0.0f;
+                    subNegPeak_ = 0.0f;
+                    subEdgeSamples_ = 0;
+                    subPhaseOffset_ = 0.0f;
+                    subPhaseRemaining_ = 0.0f;
                     if (!transportPlaying) {
                         double p = std::fmod(-(double)pocketOffs, (double)patLen);
                         if (p < 0.0) p += (double)patLen;
@@ -1135,13 +1258,16 @@ private:
             tootTransient_ = std::max(tootTransient_, hitStrength);
             slapPitchEnv_ = std::max(slapPitchEnv_, hitStrength * snap01);
             slapClickEnv_ = std::max(slapClickEnv_, hitStrength * snap01);
+            if (slapPitchEnv_ > 0.015f) boreLinMix_ = 1.0f;
             barkTransient_ = std::max(barkTransient_, hitStrength);
+            forceCtrlUpdate_ = true;
             ampEnv_.noteOn();
         } else if (ev.isNoteOff()) {
             removeHeld(ev.note());
             if (heldCount_ > 0) {
                 currentNote_ = heldNotes_[heldCount_ - 1];
                 noteSmoother_.setTarget((float)currentNote_);
+                forceCtrlUpdate_ = true;
             } else {
                 ampEnv_.noteOff();
             }
@@ -1150,8 +1276,7 @@ private:
             ampEnv_.noteOff();
         } else if (ev.isPitchBend()) {
             pitchBendSt_ = ((float)ev.pitchBend() / 8192.0f) * 2.0f;
-        } else if (ev.isAftertouch()) {
-            controllers_.handle(ev);
+            forceCtrlUpdate_ = true;
         } else {
             controllers_.handle(ev);
         }
@@ -1837,7 +1962,7 @@ private:
     PinkNoise pink_{0x2468ACE0u};
     SVF breathFilter_, sniffFilter_, slapFilter_;
     DelayLine boreDelay_;
-    OnePoleLP boreDampLp_, subLp_, wobbleSlew_;
+    OnePoleLP boreDampLp_, subLp_, subTrigLp_, wobbleSlew_;
     OnePoleHP boreDcBlocker_;
     DCBlocker excDcBlocker_;
     VocalTractFormants formantsL_, formantsR_;
@@ -1854,10 +1979,26 @@ private:
     int heldNotes_[kMaxHeld] = {};
     int heldCount_ = 0;
     int currentNote_ = -1;
+    bool snapBoreDelay_ = true;
+    bool forceCtrlUpdate_ = true;
     float velNorm_ = 0.8f;
     float pitchBendSt_ = 0.0f;
     float curPulsePw_ = 0.10f;
     float boreHalfPeriodSamples_ = 300.0f;
+    float boreDelayInc_ = 0.0f;
+    float boreLinMix_ = 0.0f;
+    float boreLinAtkCoef_ = 0.037f;
+    float boreLinRelCoef_ = 0.996f;
+    float curBorePeriodSamples_ = 600.0f;
+    float prevSubTrig_ = 0.0f;
+    float subPosPeak_ = 0.0f;
+    float subNegPeak_ = 0.0f;
+    int subEdgeSamples_ = 0;
+    float subPhaseOffset_ = 0.0f;
+    float subPhaseRemaining_ = 0.0f;
+    float subPllSlewCoef_ = 0.0028f;
+    float postDrive_ = 1.0f;
+    float postComp_ = 1.0f;
     float tootTransient_ = 0.0f;
     float slapPitchEnv_ = 0.0f;
     float slapClickEnv_ = 0.0f;

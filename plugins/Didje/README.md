@@ -1,4 +1,4 @@
-# Didje (v1.2 — Aether Edition)
+# Didje (v1.2.1 — Aether Edition)
 
 Physical-modeling, circular-breathing, and vocal-tract formant-morphing didgeridoo synthesizer for Akai MPC standalone hardware (`MPC OS 3.10.1+`).
 
@@ -13,13 +13,13 @@ MIDI (16-Note Mono Legato + Velocity + Pitch Bend ±2 st + Mod Wheel CC 1 + Afte
         ├── Bandpass Pink Breath + Nasal Inhale Sniff Chuff + Asymmetric Lip-Reed Waveshaper + 20 Hz DC Block
         └── Velocity/Accent Physical Tongue-Slap Impulse injected into the Waveguide
   ──▶ [1D Closed-Open / Conical Waveguide Bore (Eucalypt / Cylinder / Bell Horn / Deep Log)]
-        └── Half-Period Dattorro Allpass DelayLine + Phase-Compensated OnePoleLP + Post-Loop 20 Hz DC Block
+        └── Half-Period DelayLine (Per-Sample Ramped + Linear/Allpass Crossfaded on Fast Sweeps) + OnePoleLP + Post-Loop 20 Hz DC Block
   ──▶ [Post-Bore Overblow Toot (10th / 11th / 12th / 2nd Hoot) + Soft Saturation + Drone Ducking]
   ──▶ [160 Hz Mono Sub / 100% Wet Stereo Formant Split]
-        ├── Mono Center SubDrone + Phase-Locked -1 Oct Sub Weight Reinforcement
+        ├── Mono Center SubDrone + Zero-Crossing PLL Phase-Locked -1 Oct Sub Weight Reinforcement
         └── Dual L/R 3-Band SVF Formants (A → E → I → O → U) with +3–5% R-Channel F2/F3 Spread
   ──▶ [Stereo Acoustic Body Space (>180 Hz HPF: Dry / Wood / Cave / Aether)]
-  ──▶ [ADSR Contour + Out Gain (Param 0) + Stereo-Linked 2 ms Lookahead -0.5 dBFS Safety Limiter]
+  ──▶ [ADSR Contour + Out Gain (Param 0) + Stereo-Linked 2 ms Lookahead-Aligned -0.5 dBFS Safety Limiter]
   ──▶ Output L/R + [~30 Hz Live Telemetry: Viz Breath & Viz Vowel]
 ```
 
@@ -59,6 +59,7 @@ Full manual: [`doc/Didje - User Guide.md`](doc/Didje%20-%20User%20Guide.md).
 ```powershell
 python plugins/Didje/bin/make_didje_skin.py
 python tools/build.py plugins/Didje
+python plugins/Didje/bin/preview_ui.py
 ```
 
 ## Licence Notes
