@@ -1,12 +1,12 @@
-# Didje (v1.2.1 — Aether Edition)
+﻿# Didje (v1.3.0 — Aether Edition)
 
 Physical-modeling, circular-breathing, and vocal-tract formant-morphing didgeridoo synthesizer for Akai MPC standalone hardware (`MPC OS 3.10.1+`).
 
 ## Architecture & Signal Path
 
 ```text
-MIDI (16-Note Mono Legato + Velocity + Pitch Bend ±2 st + Mod Wheel CC 1 + Aftertouch)
-  ──▶ [24-Pattern Circular-Breathing Engine (PPQ-Locked + Pocket Offset + Tongue Snap + Sniff Chuff)]
+MIDI (16-Note Mono Legato + Velocity + Pitch Bend ±2 st + Mod Wheel CC 1 + Poly/Channel Aftertouch + CC 64 Sustain Latch)
+  ──▶ [48-Pattern Circular-Breathing Engine (PPQ-Locked + 70 ms Division Debounce + Pocket Offset + Tongue Snap + Sniff Chuff)]
   ──▶ [Lip-Reed & Throat Exciter]
         ├── PolyBLEP Narrow Pulse (PW 6–14%) + 15% Saw + Irrational (1 : 1/π) Wood DriftLFO
         ├── Vocal-Cord Throat Oscillator (Sub 0.5x Kargyraa / Unison / Fifth 1.5x / Dingo Bark)
@@ -20,16 +20,16 @@ MIDI (16-Note Mono Legato + Velocity + Pitch Bend ±2 st + Mod Wheel CC 1 + Afte
         └── Dual L/R 3-Band SVF Formants (A → E → I → O → U) with +3–5% R-Channel F2/F3 Spread
   ──▶ [Stereo Acoustic Body Space (>180 Hz HPF: Dry / Wood / Cave / Aether)]
   ──▶ [ADSR Contour + Out Gain (Param 0) + Stereo-Linked 2 ms Lookahead-Aligned -0.5 dBFS Safety Limiter]
-  ──▶ Output L/R + [~30 Hz Live Telemetry: Viz Breath & Viz Vowel]
+  ──▶ Output L/R + [Live Telemetry: ~30 Hz Viz Breath & Viz Vowel + 16-Step Viz Step Playhead]
 ```
 
-## 5-Tab Touchscreen Layout (`F1`–`F5`, `"qlinkGroups": "rows"`)
+## 5-Key / 8-Page Touchscreen Layout (`F1`–`F5`, `"qlinkGroups": "rows"`)
 
 - **`PERFORM` (`F1`):** Live performance rig — `Vowel Morph`, `Vowel Peak`, `Breath Growl`, `Lip Drive` | `Phrase Pat`, `Wobble Rate`, `Wobble Depth`, `Pocket Offs` | `Drone Tune`, `Bore Damp`, `Sub Weight`, `Toot / Overb` | `Throat Growl`, `Space Mix`, `Body Width`, `Out Gain`.
-- **`GROOVE` (`F2`):** Circular-breathing lab (`Phrase Pat` 24 patterns, `Wobble Rate`, `Wobble Depth`, `Pocket Offs`, `Tongue Snap`, `Sniff Chuff`, `Wood Drift`, `Vel Expr`, `Glide`) + live **30 Hz Aether Bore & Formant Resonance** visualizer bay.
-- **`BORE+VOX` (`F3`):** Tube physics & vocal roar (`Bore Model`: `Eucalypt/Cylinder/Bell Horn/Deep Log`, `Throat Tune`: `Sub 0.5x/Unison/Fifth/Bark`, `Toot Harm`: `10th/11th/12th/2nd Hoot`, `Sub Weight`, `Vowel Peak`, `Lip Drive`).
+- **`GROOVE` (`F2`):** Circular-breathing lab (`Phrase Pat` 48 patterns, `Wobble Rate`, `Wobble Depth`, `Pocket Offs`, `Tongue Snap`, `Sniff Chuff`, `Wood Drift`, `Vel Expr`, `Glide`) + live **30 Hz Aether Bore & Formant Resonance** visualizer bay.
+- **`BORE+VOX` (`F3`):** Tube physics, vocal roar & groove utility (`Bore Model`: `Eucalypt/Cylinder/Bell Horn/Deep Log`, `Throat Tune`: `Sub 0.5x/Unison/Fifth/Bark`, `Toot Harm`: `10th/11th/12th/2nd Hoot`, `Sub Weight`, `Vowel Peak`, `Lip Drive`, `Pocket Offs`).
 - **`SPACE` (`F4`):** Acoustic diffuser (`Space Type`: `Dry/Wood/Cave/Aether`, `Space Size`, `Space Mix`), full `Attack / Decay / Sustain / Release` fader row, pitch/velocity controls, and live **Aether Bore & Formant Resonance** bay.
-- **`PATTERNS` (`F5`):** **24-Pad Direct Phrase Launcher** (`6 × 4` instant-touch matrix where every tile displays its step-accent barcode + amber circular-breathing sniff markers) paired with bottom-row `Wobble Rate`, `Wobble Depth`, `Pocket Offs`, and `Tongue Snap` controls.
+- **`PAT TRAD` / `PAT CLUB` / `PAT POLY` / `PAT VOW` (`F5`, `SubTab 1–4`):** **48-Pattern Direct Phrase Launcher** (`4 × 3 = 12` expressive tiles per sub-page across 4 musical banks: **Traditional & Rolls**, **Club / Psy / Techno**, **Euclidean & Dub**, **Vowel Seq & Gates**), **9 Direct-Tap Rate Division Buttons** (`1/2..1/16D`, zero interim sweep glitches), **Live 16-Step Playhead + Formant Vowel Cursor**, and bottom-row **`Vowel Morph`, `Vowel Peak`, `Wobble Depth`, `Tongue Snap`** Q-Links.
 
 ## Built-in Factory Library (`96` Programs across `10` Banks)
 
@@ -50,8 +50,8 @@ Full manual: [`doc/Didje - User Guide.md`](doc/Didje%20-%20User%20Guide.md).
 
 ## CPU & Verification
 
-- **Host Simulator (`host_sim`):** `19 passed, 0 warnings, 0 failures`, `627`-byte state chunk round-trip across all `32` parameters, `~0.21%` average desktop CPU / 128-frame block (well within single-digit Cortex-A17 budget on 32-bit MPC hardware).
-- **96-Preset Level & DC Audit:** `0` flagged presets across `0..95`; mean `-19.15 dBFS` RMS, max peak `-4.00 dBFS`, max `|DC| < 0.001`.
+- **Host Simulator (`host_sim`):** `19 passed, 0 warnings, 0 failures`, `644`-byte state chunk round-trip across all `33` parameters (`0..32`), `~0.30%` average desktop CPU / 128-frame block (well within single-digit Cortex-A17 budget on 32-bit MPC hardware).
+- **96-Preset, 48-Pattern & Expressiveness Audit:** `0` flagged presets across `0..95`; all `48` patterns verified; `+12.7 dB` high-frequency formant/lip snarl lift under both Poly (`0xA0`) and Channel (`0xD0`) Aftertouch; CC64 footswitch drone latch and 70 ms division debounce verified.
 - **Not Implemented (By Design):** Monophonic coupled waveguide instrument (polyphony intentionally omitted because real circular-breathing glides and single-bore resonances are monophonic); downstream multi-FX (trance gate, M/S dual filters, 5-mode echo) live in companion effect **`Mushin`**.
 
 ## Regenerating Skin & Building

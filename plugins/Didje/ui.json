@@ -79,7 +79,7 @@
 
         { "param": "Toot Harm",    "widget": "switch" },
         { "param": "Toot / Overb", "widget": "knob" },
-        { "param": "Vel Expr",     "widget": "knob" },
+        { "param": "Pocket Offs",  "widget": "knob", "polarity": "bipolar" },
         { "param": "Body Width",   "widget": "knob" }
       ]
     },
@@ -106,16 +106,58 @@
       ]
     },
     {
-      "name": "PATTERNS",
+      "name": "PAT TRAD",
       "background": "bg_patterns.png",
       "controls": [
         "empty", "empty", "empty", "empty",
         "empty", "empty", "empty", "empty",
         "empty", "empty", "empty", "empty",
 
-        { "param": "Wobble Rate",  "widget": "knob", "overlay": "menu" },
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
         { "param": "Wobble Depth", "widget": "knob" },
-        { "param": "Pocket Offs",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Tongue Snap",  "widget": "knob" }
+      ]
+    },
+    {
+      "name": "PAT CLUB",
+      "background": "bg_patterns.png",
+      "controls": [
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
+        { "param": "Wobble Depth", "widget": "knob" },
+        { "param": "Tongue Snap",  "widget": "knob" }
+      ]
+    },
+    {
+      "name": "PAT POLY",
+      "background": "bg_patterns.png",
+      "controls": [
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
+        { "param": "Wobble Depth", "widget": "knob" },
+        { "param": "Tongue Snap",  "widget": "knob" }
+      ]
+    },
+    {
+      "name": "PAT VOW",
+      "background": "bg_patterns.png",
+      "controls": [
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+
+        { "param": "Vowel Morph",  "widget": "knob" },
+        { "param": "Vowel Peak",   "widget": "knob" },
+        { "param": "Wobble Depth", "widget": "knob" },
         { "param": "Tongue Snap",  "widget": "knob" }
       ]
     }

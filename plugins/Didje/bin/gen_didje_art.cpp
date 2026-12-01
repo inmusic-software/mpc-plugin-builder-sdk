@@ -1,4 +1,5 @@
-// gen_didje_art.cpp - Procedural Calibrated-Abyss FBM backdrops, 24 rhythm-barcode pads & Aether visualizers.
+// gen_didje_art.cpp - Procedural Calibrated-Abyss FBM backdrops, 48 rhythm-barcode pads,
+//                     9 direct-tap division buttons, icon switches & live Aether visualizers.
 //
 // SPDX-License-Identifier: MIT
 //
@@ -168,18 +169,42 @@ void renderBackdrop(const std::string& outPath, uint32_t seed, float tealWeight,
                 }
             }
 
-            // Recessed housing tray behind the 6x4 Pattern Matrix (y = 34..468)
-            if (layout == BgLayout::PatternGridTop3 && y >= 32 && y <= 472) {
-                const float d = sdRoundBox((float)x, (float)y, 640.0f, 251.0f, 624.0f, 217.0f, 12.0f);
-                if (d < 2.0f) {
-                    const float inside = smoothstep(1.5f, -2.5f, d);
-                    r = r * (1.0f - 0.55f * inside) + 6.5f * 0.55f * inside;
-                    g = g * (1.0f - 0.55f * inside) + 9.0f * 0.55f * inside;
-                    b = b * (1.0f - 0.55f * inside) + 13.0f * 0.55f * inside;
-                    const float edge = std::exp(-d * d * 1.2f);
-                    r += edge * 3.0f;
-                    g += edge * 18.0f;
-                    b += edge * 18.0f;
+            if (layout == BgLayout::PatternGridTop3) {
+                // 1. Recessed housing tray behind the 4x3 Pattern Sub-Page Matrix (y = 30..288)
+                if (y >= 24 && y <= 295) {
+                    const float d = sdRoundBox((float)x, (float)y, 640.0f, 159.0f, 621.0f, 134.0f, 11.0f);
+                    if (d < 2.0f) {
+                        const float inside = smoothstep(1.5f, -2.5f, d);
+                        r = r * (1.0f - 0.55f * inside) + 6.5f * 0.55f * inside;
+                        g = g * (1.0f - 0.55f * inside) + 9.0f * 0.55f * inside;
+                        b = b * (1.0f - 0.55f * inside) + 13.0f * 0.55f * inside;
+                        const float edge = std::exp(-d * d * 1.2f);
+                        r += edge * 3.0f; g += edge * 18.0f; b += edge * 18.0f;
+                    }
+                }
+                // 2. Recessed Full-Width Tall Direct-Tap Division Rail (y = 294..384)
+                if (y >= 290 && y <= 388) {
+                    const float d = sdRoundBox((float)x, (float)y, 640.0f, 339.0f, 621.0f, 45.0f, 9.5f);
+                    if (d < 2.0f) {
+                        const float inside = smoothstep(1.5f, -2.0f, d);
+                        r = r * (1.0f - 0.62f * inside) + 6.8f * 0.62f * inside;
+                        g = g * (1.0f - 0.62f * inside) + 9.8f * 0.62f * inside;
+                        b = b * (1.0f - 0.62f * inside) + 14.2f * 0.62f * inside;
+                        const float edge = std::exp(-d * d * 1.3f);
+                        r += edge * 3.0f; g += edge * 18.0f; b += edge * 18.0f;
+                    }
+                }
+                // 3. Obsidian 16-Step Playhead & Live Vowel Tracker Bay (y = 389..477, safely above Q-Link rect y=487)
+                if (y >= 387 && y <= 480) {
+                    const float d = sdRoundBox((float)x, (float)y, 640.0f, 433.0f, 621.0f, 44.0f, 9.0f);
+                    if (d < 2.0f) {
+                        const float inside = smoothstep(1.5f, -2.0f, d);
+                        r = r * (1.0f - 0.78f * inside) + 5.5f * 0.78f * inside;
+                        g = g * (1.0f - 0.78f * inside) + 8.0f * 0.78f * inside;
+                        b = b * (1.0f - 0.78f * inside) + 11.5f * 0.78f * inside;
+                        const float edge = std::exp(-d * d * 1.2f);
+                        r += edge * 4.0f; g += edge * 24.0f; b += edge * 22.0f;
+                    }
                 }
             }
 
@@ -228,7 +253,7 @@ void renderBackdrop(const std::string& outPath, uint32_t seed, float tealWeight,
     writeRaw(outPath, W, H, img);
 }
 
-// Mirror of Didje.cpp's 24 phrase definitions so every pad renders its true step barcode & sniff markers
+// Mirror of Didje.cpp's 48 phrase definitions so every pad renders its true step barcode & sniff markers
 struct PadPhrase {
     uint8_t length;
     uint8_t accent[16];
@@ -236,7 +261,8 @@ struct PadPhrase {
     uint16_t sniffMask;
 };
 
-static constexpr PadPhrase kPadPhrases[24] = {
+static constexpr PadPhrase kPadPhrases[48] = {
+    // 0..23: v1.2 Core Patterns
     {  1, {10},                                                 {10},                                                 0x0000u },
     {  8, {10, 4, 8, 9, 6, 3, 9, 7},                            { 8, 3, 9,10, 4, 2, 7, 9},                            0x0088u },
     {  4, {10, 7, 9, 3},                                        { 9, 5,10, 1},                                        0x0008u },
@@ -261,13 +287,339 @@ static constexpr PadPhrase kPadPhrases[24] = {
     {  2, { 9,10},                                              { 8,10},                                              0x0002u },
     {  8, { 9, 9, 9, 9, 9, 9, 9,10},                            { 0, 5,10, 3, 8, 2, 9, 6},                            0x0080u },
     {  8, { 9, 6, 8, 5,10, 4, 9, 7},                            { 8, 4, 9, 3,10, 2, 7, 6},                            0x0044u },
+    // 24..47: v1.3 Expanded Sub-Pages
+    {  8, {10, 8, 9, 7,10, 6, 9, 8},                            { 9, 6, 8, 5,10, 4, 8, 9},                            0x0088u },
+    {  8, {10, 5, 4, 9, 8, 7, 5, 9},                            { 8, 3, 2, 9, 7, 6, 3,10},                            0x00C6u },
+    {  4, { 0, 5, 9,10},                                        { 0, 4, 8,10},                                        0x0008u },
+    {  6, { 1, 9, 8,10, 7, 9},                                  { 1, 8, 6,10, 5, 9},                                  0x0020u },
+    {  8, {10, 3, 5,10, 3, 6,10, 7},                            {10, 2, 4, 9, 2, 5,10, 6},                            0x0080u },
+    {  8, { 2, 7, 9, 6, 2, 8,10, 7},                            { 1, 5, 7, 4, 1, 6, 9, 5},                            0x0080u },
+    { 16, { 9, 3, 7,10, 2, 8, 6, 9, 9, 3, 8,10, 4, 9, 7,10},    { 8, 2, 6,10, 1, 7, 4, 8, 8, 2, 7,10, 3, 8, 6,10},    0x8080u },
+    { 16, {10, 0, 7,10, 0, 9, 0, 8,10, 6, 0,10, 8, 0, 9,10},    {10, 0, 5, 9, 0,10, 0, 6, 9, 4, 0,10, 7, 0, 8,10},    0x8200u },
+    { 16, { 2, 9, 8, 9, 2, 9, 8,10, 2, 9, 8, 9,10, 9,10,10},    { 1, 7, 6, 8, 1, 7, 6, 9, 1, 8, 7, 8,10, 8, 9,10},    0x9000u },
+    { 16, {10, 2, 3, 9, 2, 3,10, 2, 3, 4, 9, 2, 3,10, 4, 6},    { 9, 2, 3, 8, 2, 3,10, 2, 3, 4, 8, 2, 3, 9, 4, 6},    0x8400u },
+    {  7, {10, 4, 9, 4,10, 6, 8},                               { 9, 3, 8, 3,10, 5, 7},                               0x0040u },
+    { 16, {10, 4, 9, 8, 3,10, 7, 9, 4,10, 8, 3, 9, 8,10, 5},    { 9, 3, 8, 7, 2,10, 6, 8, 3, 9, 7, 2, 8, 7,10, 4},    0x8220u },
+    { 16, {10, 6, 0, 3, 0, 0, 8, 4, 0, 5,10, 7, 0, 3, 8, 5},    { 9, 5, 0, 2, 0, 0, 8, 3, 0, 4,10, 6, 0, 2, 9, 4},    0x4080u },
+    {  8, {10, 5, 2, 0,10, 8, 4, 7},                            { 8, 4, 1, 0,10, 9, 3, 6},                            0x0080u },
+    {  8, { 8, 8, 9, 9,10, 9, 9, 8},                            { 0, 3, 5, 8,10, 8, 5, 3},                            0x0000u },
+    {  8, {10, 6, 9, 4,10, 7, 8, 5},                            { 1, 8, 5,10, 0, 9, 4, 7},                            0x0088u },
+    {  8, { 8, 8, 9, 9, 9, 9,10,10},                            { 0, 1, 3, 4, 6, 7, 9,10},                            0x0080u },
+    { 16, {10, 9, 0,10, 9, 0,10, 0,10, 9, 0,10, 0,10, 0,10},    { 8, 7, 0, 9, 7, 0,10, 0, 8, 7, 0, 9, 0,10, 0,10},    0x8000u },
+    {  8, { 2, 3, 4, 6, 7, 8, 9,10},                            { 1, 2, 3, 5, 6, 8, 9,10},                            0x0080u },
+    {  8, {10, 6, 9, 6,10, 7, 9, 7},                            { 9, 3, 8, 3,10, 4, 8, 4},                            0x00AAu },
+    {  8, { 9, 9, 8, 9, 9,10, 8, 9},                            { 0,10, 1, 9, 2,10, 0, 8},                            0x0080u },
+    {  4, { 8, 7, 7,10},                                        { 0, 1, 2,10},                                        0x0008u },
+    { 12, {10, 7, 5, 3, 9, 6, 4, 2,10, 8, 6, 4},                { 2, 4, 6, 8, 3, 5, 7, 9, 1, 5, 8,10},                0x0808u },
+    {  8, {10, 9, 8, 7, 6, 5, 4, 3},                            {10, 9, 7, 6, 5, 4, 2, 1},                            0x0080u },
 };
 
+struct PadLabel {
+    const char* title;
+    const char* badge;
+};
+
+static constexpr PadLabel kPadLabels[48] = {
+    { "PULSE",          "01 ~ 1 ST"  }, { "AETHER DIGIRI",  "02 ~ 8 ST"  },
+    { "WAKATA ROLL",    "03 ~ 4 ST"  }, { "INHALE SNIFF",   "04 ~ 4 ST"  },
+    { "TRIPLET WHIP",   "05 ~ 3 ST"  }, { "PSY GALLOP",     "06 ~ 4 ST"  },
+    { "TRIP-HOP SWAY",  "07 ~ 8 ST"  }, { "3:4 POLYRHYTHM", "08 ~ 12 ST" },
+    { "5:8 EUCLIDEAN",  "09 ~ 8 ST"  }, { "7:16 SHAMAN",    "10 ~ 16 ST" },
+    { "DOUBLE TONGUE",  "11 ~ 4 ST"  }, { "CHEEK BOUNCE",   "12 ~ 4 ST"  },
+    { "DINGO CALL",     "13 ~ 8 ST"  }, { "KOOKABURRA",     "14 ~ 8 ST"  },
+    { "SUB THROB",      "15 ~ 2 ST"  }, { "ACID SQUELCH",   "16 ~ 8 ST"  },
+    { "NEURO CHOP",     "17 ~ 8 ST"  }, { "DUB OFFBEAT",    "18 ~ 4 ST"  },
+    { "BROKEN BEAT",    "19 ~ 16 ST" }, { "DIDJE ROLL 16",  "20 ~ 16 ST" },
+    { "BREATH TIDE",    "21 ~ 4 ST"  }, { "REVERSE SUCK",   "22 ~ 2 ST"  },
+    { "STEP ARP VOW",   "23 ~ 8 ST"  }, { "CHAOS DRIFT",    "24 ~ 8 ST"  },
+    { "YIDAKI DHIRRL",  "25 ~ 8 ST"  }, { "DOUBLE SNIFF",   "26 ~ 8 ST"  },
+    { "OFFBEAT PUMP",   "27 ~ 4 ST"  }, { "ROLLING 16T",    "28 ~ 6 ST"  },
+    { "GOA 3-3-2",      "29 ~ 8 ST"  }, { "TECHNO RUMBLE",  "30 ~ 8 ST"  },
+    { "HARDGROOVE",     "31 ~ 16 ST" }, { "303 ACCENT 16",  "32 ~ 16 ST" },
+    { "TRIP-16 FILL",   "33 ~ 16 ST" }, { "5:16 AFRO",      "34 ~ 16 ST" },
+    { "7:8 BALKAN",     "35 ~ 7 ST"  }, { "9:16 RITUAL",    "36 ~ 16 ST" },
+    { "DNB 2-STEP",     "37 ~ 16 ST" }, { "HALFTIME STOMP", "38 ~ 8 ST"  },
+    { "AEIOU SWEEP",    "39 ~ 8 ST"  }, { "TALKING WAH",    "40 ~ 8 ST"  },
+    { "FORMANT LADDER", "41 ~ 8 ST"  }, { "STUTTER GATE",   "42 ~ 16 ST" },
+    { "SWELL-DROP 8",   "43 ~ 8 ST"  }, { "SNIFF STUTTER",  "44 ~ 8 ST"  },
+    { "PING-PONG VOW",  "45 ~ 8 ST"  }, { "SUB-TO-SCREAM",  "46 ~ 4 ST"  },
+    { "THROAT MANTRA",  "47 ~ 12 ST" }, { "LASER CASCADE",  "48 ~ 8 ST"  },
+};
+
+// Signed distance to a line segment (ax, ay) -> (bx, by)
+inline float sdSegment(float px, float py, float ax, float ay, float bx, float by)
+{
+    const float vx = bx - ax, vy = by - ay;
+    const float wx = px - ax, wy = py - ay;
+    const float len2 = vx * vx + vy * vy;
+    const float t = (len2 > 1.0e-6f) ? clampf((wx * vx + wy * vy) / len2, 0.0f, 1.0f) : 0.0f;
+    const float dx = wx - t * vx, dy = wy - t * vy;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+// Exact Euclidean signed distance to a circular arc from deg0 to deg1 (deg0 < deg1, span < 360)
+inline float sdArc(float px, float py, float cx, float cy, float rad, float deg0, float deg1)
+{
+    const float a0 = deg0 * (kPi / 180.0f);
+    const float a1 = deg1 * (kPi / 180.0f);
+    const float am = 0.5f * (a0 + a1);
+    const float ha = 0.5f * (a1 - a0);
+    const float dx = px - cx, dy = py - cy;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len > 1.0e-5f && (dx * std::cos(am) + dy * std::sin(am)) >= len * std::cos(ha)) {
+        return std::fabs(len - rad);
+    }
+    const float x0 = cx + rad * std::cos(a0), y0 = cy + rad * std::sin(a0);
+    const float x1 = cx + rad * std::cos(a1), y1 = cy + rad * std::sin(a1);
+    const float d0 = std::sqrt((px - x0) * (px - x0) + (py - y0) * (py - y0));
+    const float d1 = std::sqrt((px - x1) * (px - x1) + (py - y1) * (py - y1));
+    return std::min(d0, d1);
+}
+
+// Scalable geometric sans-serif glyph advance in canonical [0..adv] x [0..20] space
+inline float glyphAdvance20(char ch)
+{
+    if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+    switch (ch) {
+        case ' ': return 6.6f;
+        case 'I': return 4.6f;
+        case ':': return 5.0f;
+        case '.': return 4.4f;
+        case '~': return 6.0f; // centered dot separator
+        case '1': return 8.0f;
+        case '-': return 8.4f;
+        case '/': return 8.6f;
+        case 'J': return 10.4f;
+        case 'L': return 10.8f;
+        case 'E': case 'F': return 11.4f;
+        case 'S': case 'T': case 'Z': return 12.2f;
+        case 'M': return 15.6f;
+        case 'W': return 16.6f;
+        default:  return 13.0f;
+    }
+}
+
+// Scalable geometric sans-serif glyph centerline SDF in canonical [0..adv] x [0..20] space
+inline float sdGlyph20(char ch, float lx, float ly)
+{
+    if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+    switch (ch) {
+        case '0':
+        case 'O': {
+            const float dTop = sdArc(lx, ly, 6.5f, 5.8f, 5.2f, -180.0f, 0.0f);
+            const float dBot = sdArc(lx, ly, 6.5f, 14.2f, 5.2f, 0.0f, 180.0f);
+            const float dL   = sdSegment(lx, ly, 1.3f, 5.8f, 1.3f, 14.2f);
+            const float dR   = sdSegment(lx, ly, 11.7f, 5.8f, 11.7f, 14.2f);
+            return std::min(std::min(dTop, dBot), std::min(dL, dR));
+        }
+        case '1':
+            return std::min(sdSegment(lx, ly, 1.4f, 4.6f, 5.2f, 0.5f),
+                            sdSegment(lx, ly, 5.2f, 0.5f, 5.2f, 19.5f));
+        case '2': {
+            const float dTop  = sdArc(lx, ly, 6.4f, 5.6f, 5.0f, -165.0f, 42.0f);
+            const float dDiag = sdSegment(lx, ly, 10.12f, 8.95f, 1.3f, 19.5f);
+            const float dBase = sdSegment(lx, ly, 1.3f, 19.5f, 11.7f, 19.5f);
+            return std::min(dTop, std::min(dDiag, dBase));
+        }
+        case '3': {
+            const float dUp  = sdArc(lx, ly, 6.2f, 5.3f, 4.7f, -152.0f, 90.0f);
+            const float dMid = sdSegment(lx, ly, 4.3f, 10.0f, 6.2f, 10.0f);
+            const float dLo  = sdArc(lx, ly, 6.2f, 14.7f, 4.8f, -90.0f, 154.0f);
+            return std::min(dUp, std::min(dMid, dLo));
+        }
+        case '4': {
+            const float dDiag = sdSegment(lx, ly, 9.1f, 0.5f, 1.1f, 13.6f);
+            const float dBar  = sdSegment(lx, ly, 1.1f, 13.6f, 12.1f, 13.6f);
+            const float dStem = sdSegment(lx, ly, 9.1f, 0.5f, 9.1f, 19.5f);
+            return std::min(dDiag, std::min(dBar, dStem));
+        }
+        case '5': {
+            const float dTop  = sdSegment(lx, ly, 1.9f, 0.5f, 11.1f, 0.5f);
+            const float dStem = sdSegment(lx, ly, 1.9f, 0.5f, 1.7f, 9.6f);
+            const float dBowl = sdArc(lx, ly, 6.1f, 14.3f, 5.1f, -135.0f, 152.0f);
+            return std::min(dTop, std::min(dStem, dBowl));
+        }
+        case '6': {
+            const float rad   = std::sqrt((lx - 6.5f) * (lx - 6.5f) + (ly - 14.3f) * (ly - 14.3f));
+            const float dBowl = std::fabs(rad - 5.2f);
+            const float dStem = sdSegment(lx, ly, 9.2f, 0.5f, 1.82f, 12.0f);
+            return std::min(dBowl, dStem);
+        }
+        case '7':
+            return std::min(sdSegment(lx, ly, 1.1f, 0.5f, 11.7f, 0.5f),
+                            sdSegment(lx, ly, 11.7f, 0.5f, 4.4f, 19.5f));
+        case '8': {
+            const float rTop = std::sqrt((lx - 6.5f) * (lx - 6.5f) + (ly - 5.2f) * (ly - 5.2f));
+            const float rBot = std::sqrt((lx - 6.5f) * (lx - 6.5f) + (ly - 14.6f) * (ly - 14.6f));
+            return std::min(std::fabs(rTop - 4.5f), std::fabs(rBot - 4.9f));
+        }
+        case '9': {
+            const float rad   = std::sqrt((lx - 6.5f) * (lx - 6.5f) + (ly - 5.7f) * (ly - 5.7f));
+            const float dBowl = std::fabs(rad - 5.2f);
+            const float dStem = sdSegment(lx, ly, 11.18f, 8.0f, 3.8f, 19.5f);
+            return std::min(dBowl, dStem);
+        }
+        case '-': return sdSegment(lx, ly, 1.2f, 10.0f, 7.2f, 10.0f);
+        case '/': return sdSegment(lx, ly, 7.6f, 0.0f, 1.0f, 20.0f);
+        case '.': return std::max(0.0f, std::sqrt((lx - 2.2f) * (lx - 2.2f) + (ly - 18.6f) * (ly - 18.6f)) - 0.35f);
+        case '~': return std::max(0.0f, std::sqrt((lx - 3.0f) * (lx - 3.0f) + (ly - 10.0f) * (ly - 10.0f)) - 0.45f);
+        case ':': {
+            const float d0 = std::sqrt((lx - 2.5f) * (lx - 2.5f) + (ly - 5.6f) * (ly - 5.6f));
+            const float d1 = std::sqrt((lx - 2.5f) * (lx - 2.5f) + (ly - 14.6f) * (ly - 14.6f));
+            return std::max(0.0f, std::min(d0, d1) - 0.35f);
+        }
+        case 'A':
+            return std::min(sdSegment(lx, ly, 3.1f, 13.2f, 9.9f, 13.2f),
+                            std::min(sdSegment(lx, ly, 1.0f, 19.5f, 6.5f, 0.5f),
+                                     sdSegment(lx, ly, 6.5f, 0.5f, 12.0f, 19.5f)));
+        case 'B': {
+            const float dStem = sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f);
+            const float dBars = std::min(sdSegment(lx, ly, 1.5f, 0.5f, 6.6f, 0.5f),
+                                         std::min(sdSegment(lx, ly, 1.5f, 9.7f, 6.8f, 9.7f),
+                                                  sdSegment(lx, ly, 1.5f, 19.5f, 6.8f, 19.5f)));
+            const float dArcs = std::min(sdArc(lx, ly, 6.6f, 5.1f, 4.6f, -90.0f, 90.0f),
+                                         sdArc(lx, ly, 6.8f, 14.6f, 4.9f, -90.0f, 90.0f));
+            return std::min(dStem, std::min(dBars, dArcs));
+        }
+        case 'C': {
+            const float dTop = sdArc(lx, ly, 6.7f, 5.8f, 5.3f, -180.0f, -30.0f);
+            const float dBot = sdArc(lx, ly, 6.7f, 14.2f, 5.3f, 30.0f, 180.0f);
+            const float dL   = sdSegment(lx, ly, 1.4f, 5.8f, 1.4f, 14.2f);
+            return std::min(dL, std::min(dTop, dBot));
+        }
+        case 'D': {
+            const float dStem = sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f);
+            const float dBars = std::min(sdSegment(lx, ly, 1.5f, 0.5f, 5.6f, 0.5f),
+                                         sdSegment(lx, ly, 1.5f, 19.5f, 5.6f, 19.5f));
+            const float dTop  = sdArc(lx, ly, 5.6f, 6.2f, 5.7f, -90.0f, 0.0f);
+            const float dBot  = sdArc(lx, ly, 5.6f, 13.8f, 5.7f, 0.0f, 90.0f);
+            const float dR    = sdSegment(lx, ly, 11.3f, 6.2f, 11.3f, 13.8f);
+            return std::min(std::min(dStem, dBars), std::min(dR, std::min(dTop, dBot)));
+        }
+        case 'E':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                            std::min(sdSegment(lx, ly, 1.5f, 9.8f, 9.2f, 9.8f),
+                                     std::min(sdSegment(lx, ly, 1.5f, 0.5f, 10.4f, 0.5f),
+                                              sdSegment(lx, ly, 1.5f, 19.5f, 10.4f, 19.5f))));
+        case 'F':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                            std::min(sdSegment(lx, ly, 1.5f, 0.5f, 10.4f, 0.5f),
+                                     sdSegment(lx, ly, 1.5f, 9.8f, 8.8f, 9.8f)));
+        case 'G': {
+            const float dTop  = sdArc(lx, ly, 6.7f, 5.8f, 5.3f, -180.0f, -30.0f);
+            const float dBot  = sdArc(lx, ly, 6.7f, 14.2f, 5.3f, 0.0f, 180.0f);
+            const float dL    = sdSegment(lx, ly, 1.4f, 5.8f, 1.4f, 14.2f);
+            const float dChin = std::min(sdSegment(lx, ly, 6.8f, 10.5f, 12.0f, 10.5f),
+                                         sdSegment(lx, ly, 12.0f, 10.5f, 12.0f, 14.2f));
+            return std::min(std::min(dTop, dBot), std::min(dL, dChin));
+        }
+        case 'H':
+            return std::min(sdSegment(lx, ly, 1.5f, 9.8f, 11.5f, 9.8f),
+                            std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                                     sdSegment(lx, ly, 11.5f, 0.5f, 11.5f, 19.5f)));
+        case 'I':
+            return sdSegment(lx, ly, 2.3f, 0.5f, 2.3f, 19.5f);
+        case 'J':
+            return std::min(sdSegment(lx, ly, 9.0f, 0.5f, 9.0f, 14.4f),
+                            sdArc(lx, ly, 5.0f, 14.4f, 4.0f, 0.0f, 165.0f));
+        case 'K':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                            std::min(sdSegment(lx, ly, 11.3f, 0.5f, 1.8f, 10.8f),
+                                     sdSegment(lx, ly, 4.6f, 7.9f, 11.6f, 19.5f)));
+        case 'L':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                            sdSegment(lx, ly, 1.5f, 19.5f, 10.2f, 19.5f));
+        case 'M':
+            return std::min(std::min(sdSegment(lx, ly, 1.5f, 19.5f, 1.5f, 0.5f),
+                                     sdSegment(lx, ly, 14.1f, 19.5f, 14.1f, 0.5f)),
+                            std::min(sdSegment(lx, ly, 1.5f, 0.5f, 7.8f, 12.6f),
+                                     sdSegment(lx, ly, 7.8f, 12.6f, 14.1f, 0.5f)));
+        case 'N':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 11.5f, 19.5f),
+                            std::min(sdSegment(lx, ly, 1.5f, 19.5f, 1.5f, 0.5f),
+                                     sdSegment(lx, ly, 11.5f, 19.5f, 11.5f, 0.5f)));
+        case 'P':
+            return std::min(sdSegment(lx, ly, 1.5f, 0.5f, 1.5f, 19.5f),
+                            std::min(sdArc(lx, ly, 6.5f, 5.4f, 4.9f, -90.0f, 90.0f),
+                                     std::min(sdSegment(lx, ly, 1.5f, 0.5f, 6.5f, 0.5f),
+                                              sdSegment(lx, ly, 1.5f, 10.3f, 6.5f, 10.3f))));
+        case 'Q':
+            return std::min(sdGlyph20('O', lx, ly), sdSegment(lx, ly, 7.4f, 13.8f, 12.1f, 19.8f));
+        case 'R':
+            return std::min(sdGlyph20('P', lx, ly), sdSegment(lx, ly, 6.2f, 10.3f, 11.5f, 19.5f));
+        case 'S': {
+            const float dUp  = sdArc(lx, ly, 6.1f, 5.3f, 4.7f, -265.0f, -25.0f);
+            const float dMid = sdSegment(lx, ly, 5.7f, 9.98f, 6.5f, 10.02f);
+            const float dLo  = sdArc(lx, ly, 6.1f, 14.7f, 4.7f, -85.0f, 155.0f);
+            return std::min(dMid, std::min(dUp, dLo));
+        }
+        case 'T':
+            return std::min(sdSegment(lx, ly, 0.7f, 0.5f, 11.5f, 0.5f),
+                            sdSegment(lx, ly, 6.1f, 0.5f, 6.1f, 19.5f));
+        case 'U':
+            return std::min(sdArc(lx, ly, 6.5f, 14.3f, 5.1f, 0.0f, 180.0f),
+                            std::min(sdSegment(lx, ly, 1.4f, 0.5f, 1.4f, 14.3f),
+                                     sdSegment(lx, ly, 11.6f, 0.5f, 11.6f, 14.3f)));
+        case 'V':
+            return std::min(sdSegment(lx, ly, 1.0f, 0.5f, 6.5f, 19.5f),
+                            sdSegment(lx, ly, 6.5f, 19.5f, 12.0f, 0.5f));
+        case 'W':
+            return std::min(std::min(sdSegment(lx, ly, 1.0f, 0.5f, 4.5f, 19.5f),
+                                     sdSegment(lx, ly, 4.5f, 19.5f, 8.3f, 6.5f)),
+                            std::min(sdSegment(lx, ly, 8.3f, 6.5f, 12.1f, 19.5f),
+                                     sdSegment(lx, ly, 12.1f, 19.5f, 15.6f, 0.5f)));
+        case 'X':
+            return std::min(sdSegment(lx, ly, 1.3f, 0.5f, 11.7f, 19.5f),
+                            sdSegment(lx, ly, 11.7f, 0.5f, 1.3f, 19.5f));
+        case 'Y':
+            return std::min(sdSegment(lx, ly, 6.5f, 10.2f, 6.5f, 19.5f),
+                            std::min(sdSegment(lx, ly, 1.1f, 0.5f, 6.5f, 10.2f),
+                                     sdSegment(lx, ly, 11.9f, 0.5f, 6.5f, 10.2f)));
+        case 'Z':
+            return std::min(sdSegment(lx, ly, 1.2f, 0.5f, 11.0f, 0.5f),
+                            std::min(sdSegment(lx, ly, 11.0f, 0.5f, 1.2f, 19.5f),
+                                     sdSegment(lx, ly, 1.2f, 19.5f, 11.0f, 19.5f)));
+        default:
+            return 999.0f;
+    }
+}
+
+// Evaluate pixel-space Euclidean distance to a scaled string (centred == true -> anchorX is center; else left X)
+inline float sdTextLine(const char* txt, float px, float py, float anchorX, float topY, float capH, bool centred, float track20 = 2.8f)
+{
+    const float sc = capH * 0.05f; // canonical height = 20
+    if (py < topY - 4.0f || py > topY + capH + 4.0f) return 999.0f;
+
+    float totalW20 = 0.0f;
+    int len = 0;
+    for (const char* p = txt; *p; ++p, ++len) {
+        if (len > 0) totalW20 += track20;
+        totalW20 += glyphAdvance20(*p);
+    }
+    const float startX = centred ? (anchorX - 0.5f * totalW20 * sc) : anchorX;
+    if (px < startX - 4.0f || px > startX + totalW20 * sc + 4.0f) return 999.0f;
+
+    float curX20 = 0.0f;
+    const float lxTotal = (px - startX) / sc;
+    const float ly20 = (py - topY) / sc;
+    float best20 = 999.0f;
+    for (const char* p = txt; *p; ++p) {
+        const float adv = glyphAdvance20(*p);
+        if (*p != ' ' && lxTotal >= curX20 - 4.5f && lxTotal <= curX20 + adv + 4.5f) {
+            best20 = std::min(best20, sdGlyph20(*p, lxTotal - curX20, ly20));
+        }
+        curX20 += adv + track20;
+    }
+    return best20 * sc;
+}
+
+// 295 x 82 expressive pattern tile with 100% baked SDF badge + title typography (zero Label touch occlusion!)
 void renderPatternTile(const std::string& outPath, int patIdx, bool lit)
 {
-    constexpr int W = 197, H = 98;
+    constexpr int W = 295, H = 82;
     std::vector<uint8_t> img((size_t)(W * H * 4), 0);
     const PadPhrase& p = kPadPhrases[patIdx];
+    const PadLabel& lbl = kPadLabels[patIdx];
     const int nSteps = std::max(1, (int)p.length);
 
     for (int y = 0; y < H; ++y) {
@@ -280,55 +632,82 @@ void renderPatternTile(const std::string& outPath, int patIdx, bool lit)
             const float alpha = smoothstep(1.2f, -0.6f, d);
             float r, g, b;
             if (!lit) {
-                // Concave matte obsidian surface
-                r = 15.0f - 4.0f * ny;
-                g = 20.5f - 5.0f * ny;
-                b = 27.5f - 6.0f * ny;
-                // Subtle recessed rhythm window in lower half (y = 54..90)
-                if (y >= 54 && y <= 89 && x >= 10 && x <= W - 11) {
+                r = 15.5f - 4.0f * ny;
+                g = 21.0f - 5.0f * ny;
+                b = 28.5f - 6.0f * ny;
+                if (y >= 2 && y <= 4 && x >= 12 && x <= W - 13) {
+                    r += 7.0f; g += 11.0f; b += 14.0f;
+                }
+                if (y >= 46 && y <= 74 && x >= 11 && x <= W - 12) {
                     r *= 0.72f; g *= 0.74f; b *= 0.78f;
                 }
                 const float rim = std::exp(-d * d * 1.1f);
-                r += rim * 16.0f;
-                g += rim * 34.0f;
-                b += rim * 40.0f;
+                r += rim * 16.0f; g += rim * 34.0f; b += rim * 40.0f;
             } else {
-                // Lit bioluminescent Aether-Cyan concave pad with corner bloom
                 const float glow = std::exp(-2.2f * ((nx - 0.5f) * (nx - 0.5f) + (ny - 0.35f) * (ny - 0.35f)));
                 r = 12.0f + 10.0f * glow;
                 g = 42.0f + 36.0f * glow - 8.0f * ny;
                 b = 46.0f + 34.0f * glow - 6.0f * ny;
-                if (y >= 54 && y <= 89 && x >= 10 && x <= W - 11) {
+                if (y >= 46 && y <= 74 && x >= 11 && x <= W - 12) {
                     r *= 0.68f; g *= 0.68f; b *= 0.72f;
                 }
-                // Crisp glowing #00E5C8 rim + top active LED bar
                 const float rim = std::exp(-d * d * 0.9f);
-                r += rim * 12.0f;
-                g += rim * 220.0f;
-                b += rim * 195.0f;
-                if (y >= 3 && y <= 5 && x >= 14 && x <= W - 15) {
+                r += rim * 12.0f; g += rim * 220.0f; b += rim * 195.0f;
+                if (y >= 3 && y <= 5 && x >= 16 && x <= W - 17) {
                     r = std::min(255.0f, r + 20.0f);
                     g = std::min(255.0f, g + 185.0f);
                     b = std::min(255.0f, b + 165.0f);
                 }
             }
 
-            // Draw the pattern's exact step accent bars + amber sniff dots inside x = 14..182, y = 56..87
-            if (x >= 14 && x <= 182 && y >= 55 && y <= 88) {
-                const float barSpan = 169.0f;
+            // Baked SDF micro-badge ("01 · 1 ST") at y = 8..18 & pattern title ("AETHER DIGIRI") at y = 23..39
+            if (x >= 12 && x <= W - 12 && y >= 5 && y <= 43) {
+                if (y <= 20) {
+                    const float dBadge = sdTextLine(lbl.badge, (float)x, (float)y, 15.0f, 8.5f, 8.6f, false, 3.0f);
+                    const float cov = smoothstep(1.30f, 0.35f, dBadge);
+                    if (cov > 0.005f) {
+                        const float br = lit ? 140.0f : 112.0f;
+                        const float bg = lit ? 218.0f : 162.0f;
+                        const float bb = lit ? 222.0f : 174.0f;
+                        r = r * (1.0f - cov) + br * cov;
+                        g = g * (1.0f - cov) + bg * cov;
+                        b = b * (1.0f - cov) + bb * cov;
+                    }
+                }
+                if (y >= 20) {
+                    const float dTitle = sdTextLine(lbl.title, (float)x, (float)y, 15.0f, 23.5f, 13.6f, false, 2.7f);
+                    const float cov = smoothstep(1.75f, 0.72f, dTitle);
+                    const float halo = lit ? (std::exp(-std::max(0.0f, dTitle - 1.2f) * 0.65f) * 0.28f) : 0.0f;
+                    if (halo > 0.01f) {
+                        r += halo * 20.0f; g += halo * 215.0f; b += halo * 205.0f;
+                    }
+                    if (cov > 0.005f) {
+                        const float tr = lit ? 246.0f : 206.0f;
+                        const float tg = lit ? 254.0f : 220.0f;
+                        const float tb = lit ? 255.0f : 228.0f;
+                        r = r * (1.0f - cov) + tr * cov;
+                        g = g * (1.0f - cov) + tg * cov;
+                        b = b * (1.0f - cov) + tb * cov;
+                    }
+                }
+            }
+
+            // Step accent barcode + vowel tint + amber circular-breathing sniff dots (x = 15..279, y = 47..73)
+            if (x >= 15 && x <= 279 && y >= 47 && y <= 73) {
+                const float barSpan = 265.0f;
                 const float cellW = barSpan / (float)nSteps;
-                const float relX = (float)(x - 14);
+                const float relX = (float)(x - 15);
                 int sIdx = (int)(relX / cellW);
                 if (sIdx >= nSteps) sIdx = nSteps - 1;
                 const float localX = relX - (float)sIdx * cellW;
-                const float gap = (nSteps <= 4) ? 4.0f : ((nSteps <= 8) ? 2.5f : 1.5f);
+                const float gap = (nSteps <= 4) ? 5.0f : ((nSteps <= 8) ? 3.5f : 2.2f);
 
                 if (localX >= 0.5f * gap && localX <= cellW - 0.5f * gap) {
                     const float acc01 = (float)p.accent[sIdx] * 0.1f;
                     const float vow01 = (float)p.vowel[sIdx] * 0.1f;
-                    const int barH = std::max(2, (int)std::round(acc01 * 24.0f));
-                    const int barTop = 87 - barH;
-                    if (acc01 > 0.02f && y >= barTop && y <= 87) {
+                    const int barH = std::max(2, (int)std::round(acc01 * 20.0f));
+                    const int barTop = 72 - barH;
+                    if (acc01 > 0.02f && y >= barTop && y <= 72) {
                         if (lit) {
                             r = 18.0f + 225.0f * vow01 * 0.45f;
                             g = 175.0f + 72.0f * acc01;
@@ -339,14 +718,13 @@ void renderPatternTile(const std::string& outPath, int patIdx, bool lit)
                             b = 68.0f + 48.0f * acc01;
                         }
                     }
-                    // Circular-breathing inhale sniff marker dot at y = 57..60
                     const bool isSniff = ((p.sniffMask >> sIdx) & 1u) != 0u;
                     if (isSniff) {
                         const float cx = 0.5f * cellW;
-                        const float dist2 = (localX - cx) * (localX - cx) + ((float)y - 58.0f) * ((float)y - 58.0f);
-                        if (dist2 <= 5.2f) {
-                            const float dot = smoothstep(5.2f, 1.2f, dist2);
-                            const float boost = lit ? 1.0f : 0.62f;
+                        const float dist2 = (localX - cx) * (localX - cx) + ((float)y - 50.0f) * ((float)y - 50.0f);
+                        if (dist2 <= 6.2f) {
+                            const float dot = smoothstep(6.2f, 1.4f, dist2);
+                            const float boost = lit ? 1.0f : 0.65f;
                             r = r * (1.0f - dot) + 255.0f * boost * dot;
                             g = g * (1.0f - dot) + 172.0f * boost * dot;
                             b = b * (1.0f - dot) + 62.0f  * boost * dot;
@@ -367,23 +745,138 @@ void renderPatternTile(const std::string& outPath, int patIdx, bool lit)
     writeRaw(outPath, W, H, img);
 }
 
-// Signed distance to a line segment (ax, ay) -> (bx, by)
-inline float sdSegment(float px, float py, float ax, float ay, float bx, float by)
+// 128 x 68 Full-Height Direct-Tap Wobble Division Keycap with Baked SDF Typography (zero Label overlap!)
+void renderDivisionButton(const std::string& outPath, int divIdx, bool lit)
 {
-    const float vx = bx - ax, vy = by - ay;
-    const float wx = px - ax, wy = py - ay;
-    const float len2 = vx * vx + vy * vy;
-    const float t = (len2 > 1.0e-6f) ? clampf((wx * vx + wy * vy) / len2, 0.0f, 1.0f) : 0.0f;
-    const float dx = wx - t * vx, dy = wy - t * vy;
-    return std::sqrt(dx * dx + dy * dy);
+    constexpr int W = 128, H = 68;
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+    const bool isDotted = (divIdx == 2 || divIdx == 4 || divIdx == 8);
+    const bool isTriplet = (divIdx == 5 || divIdx == 7);
+    static constexpr const char* kDivText[9] = {
+        "1/2", "1/4", "1/4D", "1/8", "1/8D", "1/8T", "1/16", "1/16T", "1/16D"
+    };
+    static constexpr int kSubTicks[9] = { 1, 2, 2, 4, 3, 3, 8, 6, 6 };
+    const char* txt = kDivText[divIdx];
+    const int nTicks = kSubTicks[divIdx];
+
+    for (int y = 0; y < H; ++y) {
+        const float ny = (float)y / (float)(H - 1);
+        for (int x = 0; x < W; ++x) {
+            const float nx = (float)x / (float)(W - 1);
+            const float d = sdRoundBox((float)x, (float)y, 0.5f * (W - 1), 0.5f * (H - 1), 0.5f * W - 1.4f, 0.5f * H - 1.4f, 7.5f);
+            if (d > 1.2f) continue;
+
+            const float alpha = smoothstep(1.2f, -0.6f, d);
+            float r, g, b;
+            if (!lit) {
+                r = 18.0f - 4.5f * ny + (isDotted ? 4.5f : 0.0f);
+                g = 24.0f - 5.5f * ny + (isTriplet ? 3.0f : 0.0f);
+                b = 32.0f - 6.5f * ny + (isTriplet ? 6.5f : 0.0f);
+                if (y >= 2 && y <= 4 && x >= 10 && x <= W - 11) {
+                    r += 9.0f; g += 14.0f; b += 18.0f;
+                }
+                if (y >= 48 && y <= 59 && x >= 12 && x <= W - 13) {
+                    r *= 0.72f; g *= 0.74f; b *= 0.78f;
+                }
+                const float rim = std::exp(-d * d * 1.15f);
+                r += rim * (isDotted ? 42.0f : 20.0f);
+                g += rim * (isDotted ? 32.0f : 42.0f);
+                b += rim * (isTriplet ? 60.0f : 48.0f);
+            } else {
+                const float glow = std::exp(-2.2f * ((nx - 0.5f) * (nx - 0.5f) + (ny - 0.36f) * (ny - 0.36f)));
+                if (isDotted) {
+                    r = 48.0f + 46.0f * glow;
+                    g = 36.0f + 32.0f * glow - 6.0f * ny;
+                    b = 18.0f + 16.0f * glow;
+                } else if (isTriplet) {
+                    r = 14.0f + 16.0f * glow;
+                    g = 44.0f + 40.0f * glow - 8.0f * ny;
+                    b = 64.0f + 52.0f * glow - 6.0f * ny;
+                } else {
+                    r = 11.0f + 13.0f * glow;
+                    g = 48.0f + 44.0f * glow - 8.0f * ny;
+                    b = 54.0f + 42.0f * glow - 6.0f * ny;
+                }
+                if (y >= 48 && y <= 59 && x >= 12 && x <= W - 13) {
+                    r *= 0.68f; g *= 0.68f; b *= 0.72f;
+                }
+                const float rim = std::exp(-d * d * 0.9f);
+                r += rim * (isDotted ? 250.0f : (isTriplet ? 65.0f  : 14.0f));
+                g += rim * (isDotted ? 180.0f : (isTriplet ? 205.0f : 228.0f));
+                b += rim * (isDotted ? 68.0f  : (isTriplet ? 255.0f : 202.0f));
+
+                if (y >= 4 && y <= 6 && x >= 18 && x <= W - 19) {
+                    r = std::min(255.0f, r + (isDotted ? 210.0f : 35.0f));
+                    g = std::min(255.0f, g + (isDotted ? 145.0f : 195.0f));
+                    b = std::min(255.0f, b + (isDotted ? 50.0f  : 195.0f));
+                }
+            }
+
+            if (y >= 10 && y <= 43 && x >= 10 && x <= W - 11) {
+                const float dTxt = sdTextLine(txt, (float)x, (float)y, 0.5f * (W - 1), 15.0f, 21.5f, true, 3.0f);
+                const float stroke = smoothstep(2.40f, 1.20f, dTxt);
+                const float halo = lit ? (std::exp(-std::max(0.0f, dTxt - 1.8f) * 0.55f) * 0.35f) : 0.0f;
+                if (halo > 0.01f) {
+                    r += halo * (isDotted ? 255.0f : 25.0f);
+                    g += halo * (isDotted ? 175.0f : 225.0f);
+                    b += halo * (isDotted ? 65.0f  : 225.0f);
+                }
+                if (stroke > 0.005f) {
+                    float tr, tg, tb;
+                    if (lit) {
+                        tr = isDotted ? 255.0f : 244.0f;
+                        tg = isDotted ? 242.0f : 253.0f;
+                        tb = isDotted ? 208.0f : 255.0f;
+                    } else {
+                        tr = isDotted ? 222.0f : (isTriplet ? 186.0f : 198.0f);
+                        tg = isDotted ? 190.0f : (isTriplet ? 216.0f : 214.0f);
+                        tb = isDotted ? 132.0f : (isTriplet ? 232.0f : 222.0f);
+                    }
+                    r = r * (1.0f - stroke) + tr * stroke;
+                    g = g * (1.0f - stroke) + tg * stroke;
+                    b = b * (1.0f - stroke) + tb * stroke;
+                }
+            }
+
+            if (y >= 51 && y <= 56 && x >= 16 && x <= W - 17) {
+                const float span = (float)(W - 32);
+                const float cell = span / (float)nTicks;
+                const float lx = std::fmod((float)(x - 16), cell);
+                if (lx >= 1.5f && lx <= std::max(3.0f, cell - 2.5f)) {
+                    const float k = lit ? 0.90f : 0.38f;
+                    const float mr = isDotted ? 255.0f : (isTriplet ? 80.0f  : 20.0f);
+                    const float mg = isDotted ? 185.0f : (isTriplet ? 210.0f : 232.0f);
+                    const float mb = isDotted ? 72.0f  : (isTriplet ? 255.0f : 206.0f);
+                    r = r * (1.0f - k) + mr * k;
+                    g = g * (1.0f - k) + mg * k;
+                    b = b * (1.0f - k) + mb * k;
+                }
+            }
+
+            const float dither = bayer4x4(x, y);
+            const size_t idx = ((size_t)y * W + (size_t)x) * 4u;
+            img[idx + 0] = (uint8_t)clampf(r + dither, 0.0f, 255.0f);
+            img[idx + 1] = (uint8_t)clampf(g + dither, 0.0f, 255.0f);
+            img[idx + 2] = (uint8_t)clampf(b + dither, 0.0f, 255.0f);
+            img[idx + 3] = (uint8_t)clampf(alpha * 255.0f, 0.0f, 255.0f);
+        }
+    }
+
+    writeRaw(outPath, W, H, img);
 }
 
-// 58 x 40 custom vector-icon segment button (glyph in top y = 4..21, label area in bottom y = 22..38)
-// group: 0 = Bore, 1 = Throat, 2 = Toot, 3 = Space
+// 58 x 40 custom vector-icon segment button with baked SDF caption (zero Label overlap!)
 void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool lit)
 {
     constexpr int W = 58, H = 40;
     std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+    static constexpr const char* kSegCaps[4][4] = {
+        { "EUCA", "CYL",  "HORN", "LOG"  },
+        { "0.5X", "UNI",  "5TH",  "BARK" },
+        { "10TH", "11TH", "12TH", "HOOT" },
+        { "DRY",  "WOOD", "CAVE", "AETH" },
+    };
+    const char* capTxt = kSegCaps[group][segIdx];
 
     for (int y = 0; y < H; ++y) {
         const float ny = (float)y / (float)(H - 1);
@@ -409,13 +902,11 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                 r += rim * 14.0f; g += rim * 220.0f; b += rim * 195.0f;
             }
 
-            // Compute anti-aliased vector glyph coverage in upper half (x = 10..47, y = 4..21, center = (28.5, 12.5))
             float glyph = 0.0f;
             float amberGlyph = 0.0f;
             const float fx = (float)x, fy = (float)y;
             if (y >= 2 && y <= 23 && x >= 6 && x <= 51) {
                 if (group == 0) {
-                    // Bore Model: 0=Euca cone, 1=Cylinder, 2=Bell Horn, 3=Deep Log double-ring
                     if (segIdx == 3) {
                         const float rad = std::sqrt((fx - 28.5f) * (fx - 28.5f) + (fy - 12.5f) * (fy - 12.5f));
                         const float dOuter = std::fabs(rad - 7.2f);
@@ -424,9 +915,9 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                     } else {
                         const float t = clampf((fx - 13.0f) / 31.0f, 0.0f, 1.0f);
                         float halfH = 4.0f;
-                        if (segIdx == 0) halfH = 2.2f + 4.4f * t;               // Eucalypt natural taper
-                        else if (segIdx == 1) halfH = 4.2f;                     // Cylinder parallel walls
-                        else if (segIdx == 2) halfH = 1.8f + 6.8f * t * t;      // Bell Horn flare
+                        if (segIdx == 0) halfH = 2.2f + 4.4f * t;
+                        else if (segIdx == 1) halfH = 4.2f;
+                        else if (segIdx == 2) halfH = 1.8f + 6.8f * t * t;
                         if (fx >= 13.0f && fx <= 44.0f) {
                             const float dTop = std::fabs(fy - (12.5f - halfH));
                             const float dBot = std::fabs(fy - (12.5f + halfH));
@@ -434,7 +925,6 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                         }
                     }
                 } else if (group == 1) {
-                    // Throat Tune: 0=Sub 0.5x, 1=Unison twin, 2=Fifth 3x, 3=Bark pitch-drop
                     const float t = clampf((fx - 12.0f) / 33.0f, 0.0f, 1.0f);
                     if (fx >= 12.0f && fx <= 45.0f) {
                         if (segIdx == 0) {
@@ -449,20 +939,18 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                             const float wy = 12.5f - 5.0f * std::sin(t * kPi * 5.0f);
                             glyph = smoothstep(1.35f, 0.25f, std::fabs(fy - wy));
                         } else {
-                            // Bark: steep downward pitch-swoop fang
                             const float wy = 6.5f + 12.0f * (1.0f - std::exp(-3.4f * t));
                             glyph = smoothstep(1.5f, 0.3f, std::fabs(fy - wy));
                             if (t < 0.22f) amberGlyph = glyph;
                         }
                     }
                 } else if (group == 2) {
-                    // Toot Harm: harmonic overtone bars (10th, 11th, 12th, 2nd Hoot)
                     static constexpr float kBarX[4] = { 17.0f, 24.5f, 32.0f, 39.5f };
                     static constexpr float kHeights[4][4] = {
-                        { 6.0f, 12.0f,  5.0f,  0.0f }, // 10th
-                        { 5.5f,  7.0f, 13.0f,  0.0f }, // 11th
-                        { 5.5f,  5.0f, 14.5f,  4.0f }, // 12th
-                        { 4.5f,  6.5f,  9.5f, 15.5f }, // 2nd Hoot
+                        { 6.0f, 12.0f,  5.0f,  0.0f },
+                        { 5.5f,  7.0f, 13.0f,  0.0f },
+                        { 5.5f,  5.0f, 14.5f,  4.0f },
+                        { 4.5f,  6.5f,  9.5f, 15.5f },
                     };
                     static constexpr int kPeakBar[4] = { 1, 2, 2, 3 };
                     for (int bIdx = 0; bIdx < 4; ++bIdx) {
@@ -474,7 +962,6 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                         glyph = std::max(glyph, cov);
                     }
                 } else if (group == 3) {
-                    // Space Type: 0=Dry dot, 1=Wood room box, 2=Cave arch, 3=Aether star+halo
                     const float dx = fx - 28.5f, dy = fy - 12.5f;
                     const float rad = std::sqrt(dx * dx + dy * dy);
                     if (segIdx == 0) {
@@ -490,7 +977,6 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                         }
                         glyph = std::max(glyph, smoothstep(2.2f, 0.8f, std::sqrt(dx * dx + (dy - 2.5f) * (dy - 2.5f))));
                     } else {
-                        // Aether: 4-point star + orbital halo
                         const float star = std::exp(-0.55f * std::fabs(dx)) * smoothstep(8.5f, 0.0f, std::fabs(dy))
                                          + std::exp(-0.55f * std::fabs(dy)) * smoothstep(10.5f, 0.0f, std::fabs(dx));
                         const float ring = smoothstep(1.3f, 0.25f, std::fabs(rad - 7.5f)) * 0.65f;
@@ -508,6 +994,20 @@ void renderSegIconButton(const std::string& outPath, int group, int segIdx, bool
                 r = r * (1.0f - glyph) + gr * br * glyph;
                 g = g * (1.0f - glyph) + gg * br * glyph;
                 b = b * (1.0f - glyph) + gb * br * glyph;
+            }
+
+            // Baked SDF micro-caption in lower half (y = 23..37) so zero Label widgets sit over switch buttons
+            if (y >= 22 && y <= 38 && x >= 3 && x <= W - 4) {
+                const float dCap = sdTextLine(capTxt, (float)x, (float)y, 0.5f * (W - 1), 25.0f, 8.8f, true, 2.5f);
+                const float cov = smoothstep(1.30f, 0.35f, dCap);
+                if (cov > 0.005f) {
+                    const float cr = lit ? 245.0f : 196.0f;
+                    const float cg = lit ? 253.0f : 212.0f;
+                    const float cb = lit ? 255.0f : 220.0f;
+                    r = r * (1.0f - cov) + cr * cov;
+                    g = g * (1.0f - cov) + cg * cov;
+                    b = b * (1.0f - cov) + cb * cov;
+                }
             }
 
             const float dither = bayer4x4(x, y);
@@ -649,6 +1149,111 @@ void renderVowelStrip(const std::string& outPath)
     writeRaw(outPath, W, H, img);
 }
 
+// 17-frame Live 16-Step Sequencer Playhead Runway for PATTERNS Sub-Pages
+// (1222 x 64 per frame -> 1222 x 1088 <= 4096; frame 0 = idle, frames 1..16 = active step 0..15)
+void renderPatternStepStrip(const std::string& outPath)
+{
+    constexpr int W = 1222, FH = 64, FRAMES = 17, H = FH * FRAMES;
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+
+    const float padX = 14.0f;
+    const float spanW = (float)W - 2.0f * padX;
+    const float cellW = spanW / 16.0f;
+
+    for (int f = 0; f < FRAMES; ++f) {
+        const int activeStep = f - 1; // -1 when idle, 0..15 when playing
+        const int yOff = f * FH;
+
+        for (int s = 0; s < 16; ++s) {
+            const float cx = padX + ((float)s + 0.5f) * cellW;
+            const float hx = 0.5f * cellW - 3.0f;
+            const bool isBeat = ((s & 3) == 0);
+            const bool isLit = (s == activeStep);
+            const bool isTrail = (activeStep >= 0 && ((activeStep + 16 - s) % 16) == 1);
+
+            const int x0 = std::max(0, (int)(cx - hx - 6.0f));
+            const int x1 = std::min(W - 1, (int)(cx + hx + 6.0f));
+
+            for (int y = 4; y < 38; ++y) {
+                for (int x = x0; x <= x1; ++x) {
+                    const float d = sdRoundBox((float)x, (float)y, cx, 21.0f, hx, 12.0f, 4.5f);
+                    if (d > 4.0f) continue;
+
+                    float rf = 0.0f, gf = 0.0f, bf = 0.0f, af = 0.0f;
+                    if (isLit) {
+                        const float core = smoothstep(1.2f, -1.5f, d);
+                        const float halo = std::exp(-std::max(0.0f, d) * 0.7f);
+                        rf = 35.0f * halo + (isBeat ? 255.0f : 48.0f) * core;
+                        gf = 225.0f * halo + 245.0f * core;
+                        bf = 198.0f * halo + (isBeat ? 155.0f : 220.0f) * core;
+                        af = clampf(core * 0.96f + halo * 0.55f, 0.0f, 1.0f) * 255.0f;
+                    } else if (isTrail) {
+                        const float core = smoothstep(1.0f, -1.2f, d);
+                        rf = 14.0f; gf = 135.0f; bf = 122.0f;
+                        af = core * 140.0f;
+                    } else if (d <= 0.8f) {
+                        const float core = smoothstep(0.8f, -1.0f, d);
+                        rf = isBeat ? 34.0f : 18.0f;
+                        gf = isBeat ? 56.0f : 32.0f;
+                        bf = isBeat ? 66.0f : 42.0f;
+                        af = core * (isBeat ? 195.0f : 135.0f);
+                    }
+
+                    if (af > 1.0f) {
+                        const size_t pIdx = ((size_t)(yOff + y) * W + (size_t)x) * 4u;
+                        img[pIdx + 0] = (uint8_t)clampf(rf, 0.0f, 255.0f);
+                        img[pIdx + 1] = (uint8_t)clampf(gf, 0.0f, 255.0f);
+                        img[pIdx + 2] = (uint8_t)clampf(bf, 0.0f, 255.0f);
+                        img[pIdx + 3] = (uint8_t)clampf(af, 0.0f, 255.0f);
+                    }
+                }
+            }
+        }
+    }
+
+    writeRaw(outPath, W, H, img);
+}
+
+// 24-frame Slim Formant Vowel Cursor Rail for PATTERNS Sub-Pages (1222 x 64 per frame -> 1222 x 1536 <= 4096)
+void renderPatternVowelStrip(const std::string& outPath)
+{
+    constexpr int W = 1222, FH = 64, FRAMES = 24, H = FH * FRAMES;
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+
+    for (int f = 0; f < FRAMES; ++f) {
+        const float morph = (float)f / (float)(FRAMES - 1);
+        const float cursorX = 56.0f + morph * (float)(W - 112);
+        const int yOff = f * FH;
+
+        for (int x = 14; x < W - 14; ++x) {
+            const float fx = (float)x;
+            const float dx = std::fabs(fx - cursorX);
+            const float glow = std::exp(-dx * dx * 0.0028f);
+            const float core = std::exp(-dx * dx * 0.045f);
+
+            for (int y = 42; y < 60; ++y) {
+                const float dy = std::fabs((float)y - 51.0f);
+                const float rail = smoothstep(2.2f, 0.4f, dy) * 0.35f;
+                const float puck = (glow * smoothstep(7.5f, 1.0f, dy) * 0.65f) + (core * smoothstep(5.5f, 0.5f, dy));
+                const float tot = clampf(rail + puck, 0.0f, 1.0f);
+                if (tot > 0.02f) {
+                    const float rf = clampf(rail * 30.0f + puck * 255.0f, 0.0f, 255.0f);
+                    const float gf = clampf(rail * 110.0f + puck * 195.0f, 0.0f, 255.0f);
+                    const float bf = clampf(rail * 115.0f + puck * 82.0f, 0.0f, 255.0f);
+                    const float af = clampf((rail * 0.55f + puck * 0.95f) * 255.0f, 0.0f, 255.0f);
+                    const size_t pIdx = ((size_t)(yOff + y) * W + (size_t)x) * 4u;
+                    img[pIdx + 0] = (uint8_t)rf;
+                    img[pIdx + 1] = (uint8_t)gf;
+                    img[pIdx + 2] = (uint8_t)bf;
+                    img[pIdx + 3] = (uint8_t)af;
+                }
+            }
+        }
+    }
+
+    writeRaw(outPath, W, H, img);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -665,11 +1270,18 @@ int main(int argc, char** argv)
     renderBackdrop(dir + "/bg_patterns.rgba", 0xD1D3E05u, 1.10f, 0.75f, BgLayout::PatternGridTop3);
 
     char nameBuf[64];
-    for (int i = 0; i < 24; ++i) {
+    for (int i = 0; i < 48; ++i) {
         std::snprintf(nameBuf, sizeof(nameBuf), "/pat_%02d_off.rgba", i);
         renderPatternTile(dir + nameBuf, i, false);
         std::snprintf(nameBuf, sizeof(nameBuf), "/pat_%02d_on.rgba", i);
         renderPatternTile(dir + nameBuf, i, true);
+    }
+
+    for (int d = 0; d < 9; ++d) {
+        std::snprintf(nameBuf, sizeof(nameBuf), "/div_%d_off.rgba", d);
+        renderDivisionButton(dir + nameBuf, d, false);
+        std::snprintf(nameBuf, sizeof(nameBuf), "/div_%d_on.rgba", d);
+        renderDivisionButton(dir + nameBuf, d, true);
     }
 
     static const char* kSegGroups[4] = { "bore", "throat", "toot", "space" };
@@ -684,5 +1296,7 @@ int main(int argc, char** argv)
 
     renderBreathStrip(dir + "/viz_breath_strip.rgba");
     renderVowelStrip(dir + "/viz_vowel_strip.rgba");
+    renderPatternStepStrip(dir + "/viz_step_strip.rgba");
+    renderPatternVowelStrip(dir + "/viz_pat_vowel_strip.rgba");
     return 0;
 }

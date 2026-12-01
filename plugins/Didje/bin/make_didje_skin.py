@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""make_didje_skin.py - Build Didje's 5-tab Calibrated-Abyss skin, icon switches, 24-pad Matrix & visualizers.
+"""make_didje_skin.py - Build Didje v1.3 8-tab (5 fn-key, 4 pattern sub-pages) Calibrated-Abyss skin.
 
 1. Compiles & runs plugins/Didje/bin/gen_didje_art.cpp (via Zig C++ -O3) to render:
    - 5 x 1280x628 domain-warped FBM + 4x4 Bayer-dithered studio backdrops (bg_*.png)
-   - 48 x 197x98 per-pattern rhythm-barcode & amber sniff-dot pad tiles (pat_00..23_{off,on}.png)
+   - 96 x 295x88 per-pattern rhythm-barcode & amber sniff-dot pad tiles (pat_00..47_{off,on}.png)
+   - 18 x 114x40 direct-tap division buttons (div_0..8_{off,on}.png)
    - 32 x 58x40 custom vector-icon segment buttons (btn_{bore,throat,toot,space}_0..3_{off,on}.png)
    - 24-frame 1234x2496 standing-wave waveguide bore strip (viz_breath_strip.png)
    - 24-frame 1234x2496 traveling A-E-I-O-U 3-band formant curve strip (viz_vowel_strip.png)
+   - 17-frame 1222x1088 live 16-step pattern playhead strip (viz_step_strip.png)
+   - 24-frame 1222x1536 live pattern vowel-cursor rail (viz_pat_vowel_strip.png)
 2. Runs tools/gen_ui.py from ui.json + build/params.json into plugins/Didje/skins/.
 3. Post-processes TUI.json (preserving duplicate "version" keys via gen_ui.Obj):
-   - Indents top-left cell labels (+19 px) in pageData.componentDefinitions for zero yellow Q-badge overlap.
+   - Indents top-left cell labels (+19 px) for zero yellow Q-badge overlap.
    - Clones radio4 into radioBore, radioThroat, radioToot, radioSpace with custom vector-icon PNGs,
-     and fixes all segment/static Text labels to handleName="Invalid" + showWhenDataModelInvalid="Show".
-   - Embeds the 6x4 instant-touch Pattern Matrix on PATTERNS (Tab 5, F5).
+     and fixes all static Text labels to handleName="Invalid" + showWhenDataModelInvalid="Show".
+   - Assigns fnKeyIndex=4, fnKeySubIndex=0..3 to PAT TRAD / PAT CLUB / PAT POLY / PAT VOW.
+   - Embeds each sub-page's 4x3 Pattern Matrix (12 tiles x 4 sub-pages = 48 patterns),
+     9 Direct-Tap Division Buttons, and Live 16-Step Playhead + Vowel Cursor tracker.
    - Embeds the 30 Hz live Breath + Formant FilmStrip visualizers on GROOVE & SPACE tabs.
-   - Maps unassigned "Q-Link 1..16" slots to live performance parameters on every tab.
+   - Maps Q-Links.json SubTab 1..4 on Tab 5 and assigns live performance parameters to all 16 knobs.
 """
 
 import copy
@@ -41,31 +46,67 @@ sys.path.insert(0, os.path.join(SDK_ROOT, "tools"))
 import gen_ui  # noqa: E402
 
 PATTERN_META = [
-    ("Pulse",         "01 · 1 ST"),
-    ("Aether Digiri", "02 · 8 ST"),
-    ("Wakata Roll",   "03 · 4 ST"),
-    ("Inhale Sniff",  "04 · 4 ST"),
-    ("Triplet Whip",  "05 · 3 ST"),
-    ("Psy Gallop",    "06 · 4 ST"),
-    ("Trip-Hop Sway", "07 · 8 ST"),
-    ("3:4 Polyrhythm","08 · 12 ST"),
-    ("5:8 Euclidean", "09 · 8 ST"),
-    ("7:16 Shaman",   "10 · 16 ST"),
-    ("Double Tongue", "11 · 4 ST"),
-    ("Cheek Bounce",  "12 · 4 ST"),
-    ("Dingo Call",    "13 · 8 ST"),
-    ("Kookaburra",    "14 · 8 ST"),
-    ("Sub Throb",     "15 · 2 ST"),
-    ("Acid Squelch",  "16 · 8 ST"),
-    ("Neuro Chop",    "17 · 8 ST"),
-    ("Dub Offbeat",   "18 · 4 ST"),
-    ("Broken Beat",   "19 · 16 ST"),
-    ("Didje Roll 16", "20 · 16 ST"),
-    ("Breath Tide",   "21 · 4 ST"),
-    ("Reverse Suck",  "22 · 2 ST"),
-    ("Step Arp Vow",  "23 · 8 ST"),
-    ("Chaos Drift",   "24 · 8 ST"),
+    # 0..23: Core v1.2 (frozen indices)
+    ("Pulse",          "01 · 1 ST"),
+    ("Aether Digiri",  "02 · 8 ST"),
+    ("Wakata Roll",    "03 · 4 ST"),
+    ("Inhale Sniff",   "04 · 4 ST"),
+    ("Triplet Whip",   "05 · 3 ST"),
+    ("Psy Gallop",     "06 · 4 ST"),
+    ("Trip-Hop Sway",  "07 · 8 ST"),
+    ("3:4 Polyrhythm", "08 · 12 ST"),
+    ("5:8 Euclidean",  "09 · 8 ST"),
+    ("7:16 Shaman",    "10 · 16 ST"),
+    ("Double Tongue",  "11 · 4 ST"),
+    ("Cheek Bounce",   "12 · 4 ST"),
+    ("Dingo Call",     "13 · 8 ST"),
+    ("Kookaburra",     "14 · 8 ST"),
+    ("Sub Throb",      "15 · 2 ST"),
+    ("Acid Squelch",   "16 · 8 ST"),
+    ("Neuro Chop",     "17 · 8 ST"),
+    ("Dub Offbeat",    "18 · 4 ST"),
+    ("Broken Beat",    "19 · 16 ST"),
+    ("Didje Roll 16",  "20 · 16 ST"),
+    ("Breath Tide",    "21 · 4 ST"),
+    ("Reverse Suck",   "22 · 2 ST"),
+    ("Step Arp Vow",   "23 · 8 ST"),
+    ("Chaos Drift",    "24 · 8 ST"),
+    # 24..47: v1.3 Expanded Sub-Banks
+    ("Yidaki Dhirrl",  "25 · 8 ST"),
+    ("Double Sniff",   "26 · 8 ST"),
+    ("Offbeat Pump",   "27 · 4 ST"),
+    ("Rolling 16T",    "28 · 6 ST"),
+    ("Goa 3-3-2",      "29 · 8 ST"),
+    ("Techno Rumble",  "30 · 8 ST"),
+    ("Hardgroove",     "31 · 16 ST"),
+    ("303 Accent 16",  "32 · 16 ST"),
+    ("Trip-16 Fill",   "33 · 16 ST"),
+    ("5:16 Afro",      "34 · 16 ST"),
+    ("7:8 Balkan",     "35 · 7 ST"),
+    ("9:16 Ritual",    "36 · 16 ST"),
+    ("DnB 2-Step",     "37 · 16 ST"),
+    ("Halftime Stomp", "38 · 8 ST"),
+    ("AEIOU Sweep",    "39 · 8 ST"),
+    ("Talking Wah",    "40 · 8 ST"),
+    ("Formant Ladder", "41 · 8 ST"),
+    ("Stutter Gate",   "42 · 16 ST"),
+    ("Swell-Drop 8",   "43 · 8 ST"),
+    ("Sniff Stutter",  "44 · 8 ST"),
+    ("Ping-Pong Vow",  "45 · 8 ST"),
+    ("Sub-to-Scream",  "46 · 4 ST"),
+    ("Throat Mantra",  "47 · 12 ST"),
+    ("Laser Cascade",  "48 · 8 ST"),
 ]
+
+# 4 curated 12-pattern sub-pages covering all 48 patterns (0..47) without overlap
+PATTERN_SUBPAGES = {
+    "PAT TRAD": (0, "1/4 TRADITIONAL & ROLLS", [0, 1, 2, 3, 4, 10, 11, 12, 13, 19, 24, 25]),
+    "PAT CLUB": (1, "2/4 CLUB, PSY & TECHNO",  [5, 14, 15, 16, 21, 26, 27, 28, 29, 30, 31, 32]),
+    "PAT POLY": (2, "3/4 EUCLIDEAN & DUB",     [6, 7, 8, 9, 17, 18, 23, 33, 34, 35, 36, 37]),
+    "PAT VOW":  (3, "4/4 VOWEL SEQ & GATES",   [20, 22, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]),
+}
+
+DIVISION_LABELS = ["1/2", "1/4", "1/4D", "1/8", "1/8D", "1/8T", "1/16", "1/16T", "1/16D"]
 
 SWITCH_CONFIG = {
     "Bore Model":  ("radioBore",   "bore",   ["EUCA", "CYL", "HORN", "LOG"]),
@@ -134,7 +175,7 @@ def render_procedural_art():
 
     print("  [art] compiling gen_didje_art.cpp ...")
     subprocess.run([zig, "c++", "-O3", "-std=c++17", cpp_src, "-o", gen_bin], check=True)
-    print("  [art] rendering 5 FBM backdrops, 48 pattern pads, 32 icon switches & 24-frame strips ...")
+    print("  [art] rendering 5 FBM backdrops, 96 pattern pads, 18 division buttons, 32 icon switches & 4 scope strips ...")
     subprocess.run([gen_bin, RAW_DIR], check=True)
 
     backdrops = ["bg_perform", "bg_groove", "bg_bore", "bg_space", "bg_patterns"]
@@ -143,9 +184,17 @@ def render_procedural_art():
         rgba_file_to_png(os.path.join(RAW_DIR, name + ".rgba"), png_asset)
         shutil.copy2(png_asset, os.path.join(SKINS_DIR, name + ".png"))
 
-    for i in range(24):
+    for i in range(48):
         for state in ("off", "on"):
             stem = f"pat_{i:02d}_{state}"
+            rgba_file_to_png(
+                os.path.join(RAW_DIR, stem + ".rgba"),
+                os.path.join(SKINS_DIR, stem + ".png"),
+            )
+
+    for d in range(9):
+        for state in ("off", "on"):
+            stem = f"div_{d}_{state}"
             rgba_file_to_png(
                 os.path.join(RAW_DIR, stem + ".rgba"),
                 os.path.join(SKINS_DIR, stem + ".png"),
@@ -160,7 +209,7 @@ def render_procedural_art():
                     os.path.join(SKINS_DIR, stem + ".png"),
                 )
 
-    for strip in ["viz_breath_strip", "viz_vowel_strip"]:
+    for strip in ["viz_breath_strip", "viz_vowel_strip", "viz_step_strip", "viz_pat_vowel_strip"]:
         rgba_file_to_png(
             os.path.join(RAW_DIR, strip + ".rgba"),
             os.path.join(SKINS_DIR, strip + ".png"),
@@ -309,19 +358,19 @@ def make_static_label(name, text, x, y, w, h, font_h=15, colour="ff7ea6ad", just
     })
 
 
-def make_pattern_pad_button(pat_idx, total_pats, param_idx, x, y, w, h):
+def make_group_button(name, on_img, off_img, btn_id, total_btns, param_idx, x, y, w, h):
     return to_obj({
         "version": 2,
         "componentData": {
             "version": 1,
-            "name": f"pat_btn_{pat_idx:02d}",
+            "name": name,
             "type": "Button",
             "data": {
                 "version": 2,
-                "onImage": f"pat_{pat_idx:02d}_on.png",
-                "offImage": f"pat_{pat_idx:02d}_off.png",
-                "buttonId": pat_idx,
-                "numButtonsInGroup": total_pats,
+                "onImage": on_img,
+                "offImage": off_img,
+                "buttonId": btn_id,
+                "numButtonsInGroup": total_btns,
                 "handleName": "Data",
                 "gestureBehaviour": "Instant",
             },
@@ -423,20 +472,41 @@ def build_skin():
     tab_headers = {
         "PERFORM":  ("DIDJE  //  AETHER PERFORMANCE RIG",   "F1  LIVE VOWELS, PHRASE, BORE & SUB"),
         "GROOVE":   ("DIDJE  //  CIRCULAR BREATHING LAB",   "F2  PHRASING, TONGUE SNAP & SNIFF"),
-        "BORE+VOX": ("DIDJE  //  WAVEGUIDE BORE & THROAT",  "F3  TUBE GEOMETRY, KARGYRAA & TOOT"),
+        "BORE+VOX": ("DIDJE  //  WAVEGUIDE BORE & THROAT",  "F3  TUBE GEOMETRY, KARGYRAA, TOOT & POCKET"),
         "SPACE":    ("DIDJE  //  ACOUSTIC CANYON & ADSR",   "F4  WOOD / CAVE / AETHER & CONTOUR"),
-        "PATTERNS": ("DIDJE  //  24-PAD PHRASE LAUNCHER",   "F5  TAP ANY TILE FOR DIRECT PATTERN SHIFT  (AMBER DOT = SNIFF)"),
     }
 
-    vowels = [("A", 86), ("E", 358), ("I", 631), ("O", 904), ("U", 1176)]
+    fn_key_map = {
+        "PERFORM":  (0, 0),
+        "GROOVE":   (1, 0),
+        "BORE+VOX": (2, 0),
+        "SPACE":    (3, 0),
+        "PAT TRAD": (4, 0),
+        "PAT CLUB": (4, 1),
+        "PAT POLY": (4, 2),
+        "PAT VOW":  (4, 3),
+    }
+
+    vowels_scope = [("A", 86), ("E", 358), ("I", 631), ("O", 904), ("U", 1176)]
+    vowels_pat   = [("A", 75), ("E", 352), ("I", 630), ("O", 908), ("U", 1185)]
     phrase_param_idx = params_by_name["Phrase Pat"]
+    wobble_rate_idx = params_by_name["Wobble Rate"]
+    viz_step_idx = params_by_name["Viz Step"]
+    viz_vowel_idx = params_by_name["Viz Vowel"]
 
     for tab in tabs:
         tname = str(obj_get(tab, "tabName") or "")
+        if tname in fn_key_map:
+            fk, sub = fn_key_map[tname]
+            obj_set(tab, "fnKeyIndex", fk)
+            obj_set(tab, "fnKeySubIndex", sub)
+
         cdef = obj_get(tab, "componentDefinition")
         comps = obj_get(cdef, "componentsData")
 
-        # Upgrade 4-way switches to custom icon defs & fix segment captions to sit cleanly below vector glyphs
+        # Upgrade 4-way switches to custom icon defs & drop overlapping segment Label widgets
+        # (segment captions are baked directly into btn_*_{off,on}.png so 100% of each button takes touches!)
+        filtered_comps = []
         for comp in comps:
             cd = obj_get(comp, "componentData")
             cname = str(obj_get(cd, "name") or "")
@@ -445,28 +515,17 @@ def build_skin():
             if cname in SWITCH_CONFIG and ctype == "radio4":
                 new_def, _grp, _caps = SWITCH_CONFIG[cname]
                 obj_set(cd, "type", new_def)
-            elif ctype == "Label" and " seg " in cname:
-                base_name, seg_s = cname.rsplit(" seg ", 1)
-                if base_name in SWITCH_CONFIG:
-                    seg_i = int(seg_s)
-                    _def_n, _grp, short_caps = SWITCH_CONFIG[base_name]
-                    ldata = obj_get(cd, "data")
-                    obj_set(ldata, "handleName", "Invalid")
-                    obj_set(ldata, "text", short_caps[seg_i])
-                    tstyle = obj_get(ldata, "textStyle")
-                    obj_set(tstyle, "colour", "ffdbe8ec")
-                    font_obj = obj_get(tstyle, "font")
-                    obj_set(font_obj, "style", "Bold")
-                    obj_set(font_obj, "height", 11.5)
-                    b_obj = obj_get(comp, "bounds")
-                    obj_set(b_obj, "showWhenDataModelInvalid", "Show")
-                    bx, by, bw, _bh = (int(v) for v in str(obj_get(b_obj, "bounds")).split())
-                    obj_set(b_obj, "bounds", f"{bx} {by + 21} {bw} 17")
+                filtered_comps.append(comp)
+            elif ctype == "Label" and " seg " in cname and cname.rsplit(" seg ", 1)[0] in SWITCH_CONFIG:
+                continue
+            else:
+                filtered_comps.append(comp)
+        comps[:] = filtered_comps
 
         if tname in tab_headers:
             left_h, right_h = tab_headers[tname]
-            comps.append(make_static_label(f"hdr_l_{tname}", left_h, 24, 5, 580, 22, 15, "ff00e5c8", "left", "Bold"))
-            comps.append(make_static_label(f"hdr_r_{tname}", right_h, 610, 6, 646, 20, 13, "ff7c929c", "right", "Regular"))
+            comps.append(make_static_label(f"hdr_l_{tname}", left_h, 24, 5, 620, 22, 15, "ff00e5c8", "left", "Bold"))
+            comps.append(make_static_label(f"hdr_r_{tname}", right_h, 640, 6, 616, 20, 13, "ff7c929c", "right", "Regular"))
 
         if tname in ("GROOVE", "SPACE"):
             comps.append(make_filmstrip_viz(
@@ -475,34 +534,99 @@ def build_skin():
             ))
             comps.append(make_filmstrip_viz(
                 f"viz_vowel_{tname}", "viz_vowel_strip.png", 24,
-                params_by_name["Viz Vowel"], 23, 496, 1234, 104
+                viz_vowel_idx, 23, 496, 1234, 104
             ))
             comps.append(make_static_label(
                 f"scope_title_{tname}", "AETHER BORE & FORMANT RESONANCE",
                 34, 472, 420, 18, 12, "ff69868f", "left", "Bold"
             ))
-            for v_lbl, vx in vowels:
+            for v_lbl, vx in vowels_scope:
                 comps.append(make_static_label(
                     f"vow_{tname}_{v_lbl}", v_lbl, vx, 472, 20, 18, 13,
                     "ffd4a55a", "horizontallyCentred verticallyCentred", "Bold"
                 ))
 
-        elif tname == "PATTERNS":
-            pad_w, pad_h = 197, 98
-            for idx, (pat_title, badge_txt) in enumerate(PATTERN_META):
-                col = idx % 6
-                row = idx // 6
-                px = 24 + col * 207
-                py = 40 + row * 108
-                comps.append(make_pattern_pad_button(idx, 24, phrase_param_idx, px, py, pad_w, pad_h))
-                comps.append(make_static_label(
-                    f"pat_badge_{idx:02d}", badge_txt,
-                    px + 12, py + 7, pad_w - 24, 16, 12, "ff7aa8b2", "left", "Bold"
+        elif tname in PATTERN_SUBPAGES:
+            sub_idx, sub_title, pat_indices = PATTERN_SUBPAGES[tname]
+            tag = f"p{sub_idx}"
+
+            # Header with Sub-Page Bank indicator
+            comps.append(make_static_label(
+                f"hdr_l_{tag}", f"DIDJE  //  PHRASE LAUNCHER  ·  {sub_title}",
+                24, 5, 660, 22, 15, "ff00e5c8", "left", "Bold"
+            ))
+            comps.append(make_static_label(
+                f"hdr_r_{tag}", "PRESS F5 FOR NEXT BANK (48 PATS)  ·  AMBER DOT = SNIFF",
+                680, 6, 576, 20, 12.5, "ff7c929c", "right", "Regular"
+            ))
+
+            # 4x3 = 12 Direct-Tap Pattern Pads (295 x 82) in y = 30..288
+            # Badges & titles are baked directly into pat_00..47_{off,on}.png -> zero Label touch occlusion!
+            pad_w, pad_h = 295, 82
+            for slot_i, pat_idx in enumerate(pat_indices):
+                col = slot_i % 4
+                row = slot_i // 4
+                px = 29 + col * 309
+                py = 30 + row * 88
+                comps.append(make_group_button(
+                    f"pat_btn_{tag}_{pat_idx:02d}",
+                    f"pat_{pat_idx:02d}_on.png",
+                    f"pat_{pat_idx:02d}_off.png",
+                    pat_idx, 48, phrase_param_idx,
+                    px, py, pad_w, pad_h
                 ))
-                comps.append(make_static_label(
-                    f"pat_title_{idx:02d}", pat_title,
-                    px + 12, py + 23, pad_w - 24, 26, 18, "fff2f8fa", "left", "Bold"
+
+            # 9 Full-Width Extra-Tall Direct-Tap Wobble Division Buttons (128 x 68 at y = 311..379)
+            # Typography ("1/2" .. "1/32") is baked directly into div_0..8_{off,on}.png -> zero Label overlap!
+            comps.append(make_static_label(
+                f"div_hdr_l_{tag}", "RATE DIVISION  ·  DIRECT TEMPO SYNC",
+                32, 294, 520, 15, 11.5, "ff82a8b2", "left", "Bold"
+            ))
+            comps.append(make_static_label(
+                f"div_hdr_r_{tag}", "CYAN = STRAIGHT   ·   ICE = TRIPLET   ·   AMBER = DOTTED",
+                720, 294, 528, 15, 11.0, "ff69868f", "right", "Regular"
+            ))
+            div_w, div_h = 128, 68
+            # Visual slow -> fast order (1/2, 1/4D, 1/4, 1/8D, 1/8, 1/16D, 1/8T, 1/16, 1/16T)
+            # while keeping each buttonId mapped to Didje.cpp's Wobble Rate choice index.
+            div_visual_order = (0, 2, 1, 4, 3, 8, 5, 6, 7)
+            for slot_x, d_idx in enumerate(div_visual_order):
+                dx = 28 + slot_x * 137
+                dy = 311
+                comps.append(make_group_button(
+                    f"div_btn_{tag}_{d_idx}",
+                    f"div_{d_idx}_on.png",
+                    f"div_{d_idx}_off.png",
+                    d_idx, 9, wobble_rate_idx,
+                    dx, dy, div_w, div_h
                 ))
+
+            # Live 16-Step Sequencer Playhead + Formant Vowel Cursor Bay (y = 390..471 < 487 Q-Link rect!)
+            for beat_i, beat_lbl in enumerate(("1", "5", "9", "13")):
+                bx = 42 + int(beat_i * 4 * (1194.0 / 16.0))
+                comps.append(make_static_label(
+                    f"beat_lbl_{tag}_{beat_i}", beat_lbl,
+                    bx, 390, 28, 15, 11.0, "ff7ea6ad", "left", "Bold"
+                ))
+            comps.append(make_static_label(
+                f"step_hdr_{tag}", "16-STEP PLAYHEAD & FORMANT",
+                985, 390, 262, 15, 11.0, "ff69868f", "right", "Bold"
+            ))
+            for v_lbl, vx in vowels_pat:
+                comps.append(make_static_label(
+                    f"pat_vow_{tag}_{v_lbl}", v_lbl,
+                    vx, 453, 20, 16, 11.5, "ffd4a55a",
+                    "horizontallyCentred verticallyCentred", "Bold"
+                ))
+
+            comps.append(make_filmstrip_viz(
+                f"viz_step_{tag}", "viz_step_strip.png", 17,
+                viz_step_idx, 29, 407, 1222, 64
+            ))
+            comps.append(make_filmstrip_viz(
+                f"viz_pat_vowel_{tag}", "viz_pat_vowel_strip.png", 24,
+                viz_vowel_idx, 29, 407, 1222, 64
+            ))
 
     # Belt-and-braces: ensure zero static Text labels anywhere in TUI.json hide on MPC OS
     fix_all_static_text_labels(tui)
@@ -510,7 +634,7 @@ def build_skin():
     with open(tui_path, "w", encoding="utf-8") as f:
         f.write(gen_ui.dump_json(tui) + "\n")
 
-    # Populate unassigned "Q-Link 1..16" slots (-1) so all 16 physical knobs remain live on every tab
+    # Configure Q-Links.json: remap entries 4..7 -> Tab 5, SubTab 1..4 and populate all 16 physical knobs
     q_path = os.path.join(SKINS_DIR, "Q-Links.json")
     with open(q_path, "r", encoding="utf-8") as f:
         qdata = json.load(f)
@@ -530,31 +654,36 @@ def build_skin():
                 if qmap.get(key_name, -1) == -1:
                     qmap[key_name] = bottom_live[q_i]
 
-    if len(screen_entries) >= 5:
-        pat_qmap = screen_entries[4].get("Q-Links", {})
-        pat_upper_live = {
-            "Q-Link 13": params_by_name["Vowel Morph"],
-            "Q-Link 14": params_by_name["Vowel Peak"],
-            "Q-Link 15": params_by_name["Breath Growl"],
-            "Q-Link 16": params_by_name["Lip Drive"],
-            "Q-Link 9":  params_by_name["Sniff Chuff"],
-            "Q-Link 10": params_by_name["Sub Weight"],
-            "Q-Link 11": params_by_name["Toot / Overb"],
-            "Q-Link 12": params_by_name["Throat Growl"],
-            "Q-Link 5":  params_by_name["Bore Damp"],
-            "Q-Link 6":  params_by_name["Space Mix"],
-            "Q-Link 7":  params_by_name["Body Width"],
-            "Q-Link 8":  params_by_name["Out Gain"],
-        }
-        for k_str, p_id in pat_upper_live.items():
-            if pat_qmap.get(k_str, -1) == -1:
-                pat_qmap[k_str] = p_id
+    pat_upper_live = {
+        "Q-Link 13": params_by_name["Wobble Rate"],
+        "Q-Link 14": params_by_name["Phrase Pat"],
+        "Q-Link 15": params_by_name["Breath Growl"],
+        "Q-Link 16": params_by_name["Lip Drive"],
+        "Q-Link 9":  params_by_name["Sniff Chuff"],
+        "Q-Link 10": params_by_name["Sub Weight"],
+        "Q-Link 11": params_by_name["Toot / Overb"],
+        "Q-Link 12": params_by_name["Throat Growl"],
+        "Q-Link 5":  params_by_name["Bore Damp"],
+        "Q-Link 6":  params_by_name["Space Mix"],
+        "Q-Link 7":  params_by_name["Body Width"],
+        "Q-Link 8":  params_by_name["Out Gain"],
+    }
+    for sub_i in range(4):
+        entry_idx = 4 + sub_i
+        if entry_idx < len(screen_entries):
+            entry = screen_entries[entry_idx]
+            entry["Tab"] = 5
+            entry["SubTab"] = sub_i + 1
+            pat_qmap = entry.get("Q-Links", {})
+            for k_str, p_id in pat_upper_live.items():
+                if pat_qmap.get(k_str, -1) == -1:
+                    pat_qmap[k_str] = p_id
 
     with open(q_path, "w", encoding="utf-8") as f:
         json.dump(qdata, f, indent=4)
         f.write("\n")
 
-    print("  [skin] Didje 5-tab custom skin, icon switches & 24-pad Matrix written to plugins/Didje/skins/")
+    print("  [skin] Didje v1.3 8-tab skin (4 pattern sub-pages, 48 pads, 9 division buttons & live 16-step playhead) written to plugins/Didje/skins/")
 
 
 if __name__ == "__main__":

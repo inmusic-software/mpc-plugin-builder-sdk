@@ -130,7 +130,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Didje v1.2.1 — MPC Standalone UI Preview</title>
+<title>Didje v1.3.0 — MPC Standalone UI Preview</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -274,12 +274,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
   <div class="toolbar">
     <div class="toolbar-left">
-      <span class="title">DIDJE v1.2.1 — AETHER EDITION UI (1280×628)</span>
-      <span class="hint">Drag knobs/faders · Click icon switches &amp; 24 pattern pads · Wheel to fine-tune</span>
+      <span class="title">DIDJE v1.3.0 — AETHER EDITION UI (1280×628)</span>
+      <span class="hint">Click F5 to cycle 4 Pattern Sub-Pages (48 pats) · Direct-tap Rate Divs · Drag knobs/faders</span>
     </div>
     <div class="toolbar-controls">
       <select id="presetSelect" title="Load Factory Preset"></select>
-      <button id="btnAnim" class="active-toggle" title="Animate 30 Hz Bore & Formant Scope">Scope: Live</button>
+      <label style="color:#88a2ac;font-size:12px;display:flex;align-items:center;gap:5px;">
+        Pad AT
+        <input id="atSlider" type="range" min="0" max="100" value="0" style="width:74px;accent-color:#00e5c8;cursor:pointer;">
+      </label>
+      <button id="btnAnim" class="active-toggle" title="Animate 30 Hz Bore, Formant & 16-Step Playhead">Scope: Live</button>
       <button id="btnBadges" class="active-toggle" title="Show MPC Q-Link Hardware Badges">Q-Badges</button>
       <button id="btnReset">Init Patch</button>
       <button id="btnSavePng">Save PNG</button>
@@ -340,58 +344,44 @@ const PARAM_SPECS = {
   29: { min: 0.0,   max: 100.0,  unit: "%",   decimals: 0, skew: 1.0 },
 };
 
-// 24 circular-breathing phrase accent & vowel tables (for live visualizer simulation)
+// 48 circular-breathing phrase accent & vowel tables (for live scope & 16-step playhead simulation)
 const PHRASE_ACCENTS = [
-  [10],
-  [10,4,8,9,6,3,9,7],
-  [10,7,9,3],
-  [9,3,6,10],
-  [10,6,8],
-  [2,9,8,10],
-  [10,0,5,8,3,9,0,7],
-  [10,3,6,9,4,7,10,3,8,9,4,6],
-  [10,2,9,8,2,10,8,3],
-  [10,2,8,3,9,2,8,4,10,2,9,3,8,2,9,5],
-  [10,8,9,7],
-  [10,8,4,9],
-  [10,9,2,0,8,10,3,0],
-  [8,9,10,9,7,4,2,0],
-  [10,5],
-  [10,0,9,10,0,8,4,10],
-  [10,0,8,0,10,9,0,8],
-  [2,10,3,9],
-  [10,0,4,9,0,3,10,0,6,9,0,4,10,0,8,5],
-  [10,5,8,6,9,4,10,8,9,5,8,7,10,9,7,10],
-  [6,9,10,4],
-  [9,10],
-  [9,9,9,9,9,9,9,10],
-  [9,6,8,5,10,4,9,7]
+  [10], [10,4,8,9,6,3,9,7], [10,7,9,3], [9,3,6,10], [10,6,8], [2,9,8,10],
+  [10,0,5,8,3,9,0,7], [10,3,6,9,4,7,10,3,8,9,4,6], [10,2,9,8,2,10,8,3],
+  [10,2,8,3,9,2,8,4,10,2,9,3,8,2,9,5], [10,8,9,7], [10,8,4,9],
+  [10,9,2,0,8,10,3,0], [8,9,10,9,7,4,2,0], [10,5], [10,0,9,10,0,8,4,10],
+  [10,0,8,0,10,9,0,8], [2,10,3,9], [10,0,4,9,0,3,10,0,6,9,0,4,10,0,8,5],
+  [10,5,8,6,9,4,10,8,9,5,8,7,10,9,7,10], [6,9,10,4], [9,10],
+  [9,9,9,9,9,9,9,10], [9,6,8,5,10,4,9,7],
+  // 24..47: v1.3 Expanded Sub-Banks
+  [10,8,9,7,10,6,9,8], [10,5,4,9,8,7,5,9], [0,5,9,10], [1,9,8,10,7,9],
+  [10,3,5,10,3,6,10,7], [2,7,9,6,2,8,10,7], [9,3,7,10,2,8,6,9,9,3,8,10,4,9,7,10],
+  [10,0,7,10,0,9,0,8,10,6,0,10,8,0,9,10], [2,9,8,9,2,9,8,10,2,9,8,9,10,9,10,10],
+  [10,2,3,9,2,3,10,2,3,4,9,2,3,10,4,6], [10,4,9,4,10,6,8],
+  [10,4,9,8,3,10,7,9,4,10,8,3,9,8,10,5], [10,6,0,3,0,0,8,4,0,5,10,7,0,3,8,5],
+  [10,5,2,0,10,8,4,7], [8,8,9,9,10,9,9,8], [10,6,9,4,10,7,8,5],
+  [8,8,9,9,9,9,10,10], [10,9,0,10,9,0,10,0,10,9,0,10,0,10,0,10],
+  [2,3,4,6,7,8,9,10], [10,6,9,6,10,7,9,7], [9,9,8,9,9,10,8,9],
+  [8,7,7,10], [10,7,5,3,9,6,4,2,10,8,6,4], [10,9,8,7,6,5,4,3]
 ];
 const PHRASE_VOWELS = [
-  [10],
-  [8,3,9,10,4,2,7,9],
-  [9,5,10,1],
-  [7,2,5,10],
-  [10,4,7],
-  [1,8,7,10],
-  [9,2,4,8,2,10,3,6],
-  [10,2,5,8,3,6,9,2,7,10,3,5],
-  [10,1,8,6,1,9,7,2],
-  [9,2,7,3,10,2,6,4,9,2,8,3,7,2,10,5],
-  [10,6,9,5],
-  [9,10,3,7],
-  [10,8,2,0,7,10,3,1],
-  [6,8,10,9,7,4,2,0],
-  [8,3],
-  [10,1,8,10,1,9,3,10],
-  [10,0,7,0,9,10,0,8],
-  [1,10,2,8],
-  [9,1,3,10,1,2,9,1,5,8,1,4,10,1,7,5],
-  [7,3,8,4,9,2,10,6,8,3,7,5,10,9,6,10],
-  [4,8,10,3],
-  [8,10],
-  [0,5,10,3,8,2,9,6],
-  [8,4,9,3,10,2,7,6]
+  [10], [8,3,9,10,4,2,7,9], [9,5,10,1], [7,2,5,10], [10,4,7], [1,8,7,10],
+  [9,2,4,8,2,10,3,6], [10,2,5,8,3,6,9,2,7,10,3,5], [10,1,8,6,1,9,7,2],
+  [9,2,7,3,10,2,6,4,9,2,8,3,7,2,10,5], [10,6,9,5], [9,10,3,7],
+  [10,8,2,0,7,10,3,1], [6,8,10,9,7,4,2,0], [8,3], [10,1,8,10,1,9,3,10],
+  [10,0,7,0,9,10,0,8], [1,10,2,8], [9,1,3,10,1,2,9,1,5,8,1,4,10,1,7,5],
+  [7,3,8,4,9,2,10,6,8,3,7,5,10,9,6,10], [4,8,10,3], [8,10],
+  [0,5,10,3,8,2,9,6], [8,4,9,3,10,2,7,6],
+  // 24..47: v1.3 Expanded Sub-Banks
+  [9,6,8,5,10,4,8,9], [8,3,2,9,7,6,3,10], [0,4,8,10], [1,8,6,10,5,9],
+  [10,2,4,9,2,5,10,6], [1,5,7,4,1,6,9,5], [8,2,6,10,1,7,4,8,8,2,7,10,3,8,6,10],
+  [10,0,5,9,0,10,0,6,9,4,0,10,7,0,8,10], [1,7,6,8,1,7,6,9,1,8,7,8,10,8,9,10],
+  [9,2,3,8,2,3,10,2,3,4,8,2,3,9,4,6], [9,3,8,3,10,5,7],
+  [9,3,8,7,2,10,6,8,3,9,7,2,8,7,10,4], [9,5,0,2,0,0,8,3,0,4,10,6,0,2,9,4],
+  [8,4,1,0,10,9,3,6], [0,3,5,8,10,8,5,3], [1,8,5,10,0,9,4,7],
+  [0,1,3,4,6,7,9,10], [8,7,0,9,7,0,10,0,8,7,0,9,0,10,0,10],
+  [1,2,3,5,6,8,9,10], [9,3,8,3,10,4,8,4], [0,10,1,9,2,10,0,8],
+  [0,1,2,10], [2,4,6,8,3,5,7,9,1,5,8,10], [10,9,7,6,5,4,2,1]
 ];
 const WOBBLE_BEATS = [2.0, 1.0, 1.5, 0.5, 0.75, 0.333333, 0.25, 0.166667, 0.125];
 
@@ -754,11 +744,11 @@ function render() {
   const patName = PARAMS_INFO.params[12].choices[patIdx] || "";
   if (selectedParamIdx >= 0) {
     const p = PARAMS_INFO.params[selectedParamIdx];
-    statusLeft.textContent = `Selected: ${p.name} (Param ${p.index}) = ${formatParamValue(p.index)}  ·  Phrase: ${patIdx + 1}/24 "${patName}"`;
+    statusLeft.textContent = `Selected: ${p.name} (Param ${p.index}) = ${formatParamValue(p.index)}  ·  Phrase: ${patIdx + 1}/48 "${patName}"`;
   } else {
-    statusLeft.textContent = `Tab: ${tab.tabName}  ·  Q-Link Bank ${activeQlinkGroup + 1}/${Math.max(1, qRects.length)}  ·  Phrase: ${patIdx + 1}/24 "${patName}"`;
+    statusLeft.textContent = `Tab: ${tab.tabName}  ·  Q-Link Bank ${activeQlinkGroup + 1}/${Math.max(1, qRects.length)}  ·  Phrase: ${patIdx + 1}/48 "${patName}"`;
   }
-  statusRight.textContent = `${tabs.length} tabs · ${PARAMS_INFO.numPrograms || 96} presets · ${PARAMS_INFO.params.length} parameters`;
+  statusRight.textContent = `5 keys (${tabs.length} pages) · ${PARAMS_INFO.numPrograms || 96} presets · ${PARAMS_INFO.params.length} parameters`;
 }
 
 // Mouse & Wheel Interaction
@@ -871,6 +861,13 @@ canvas.addEventListener("wheel", evt => {
   render();
 }, { passive: false });
 
+const atSlider = document.getElementById("atSlider");
+let simAftertouch = 0.0;
+atSlider.oninput = () => {
+  simAftertouch = parseFloat(atSlider.value) / 100.0;
+  render();
+};
+
 btnAnim.onclick = () => {
   animateScope = !animateScope;
   btnAnim.textContent = animateScope ? "Scope: Live" : "Scope: Static";
@@ -878,6 +875,7 @@ btnAnim.onclick = () => {
   if (!animateScope) {
     paramValues[30] = 0.55;
     paramValues[31] = paramValues[1];
+    if (paramValues.length > 32) paramValues[32] = 0.0;
     render();
   }
 };
@@ -890,6 +888,8 @@ btnBadges.onclick = () => {
 
 document.getElementById("btnReset").onclick = () => {
   presetSelect.value = "0";
+  atSlider.value = "0";
+  simAftertouch = 0.0;
   PARAMS_INFO.params.forEach((p, i) => { paramValues[i] = p.default; });
   render();
 };
@@ -902,7 +902,7 @@ document.getElementById("btnSavePng").onclick = () => {
   a.click();
 };
 
-// 30 Hz live simulation of Viz Breath (Param 30) & Viz Vowel (Param 31)
+// 30 Hz live simulation of Viz Breath (Param 30), Viz Vowel (Param 31) & 16-Step Viz Step (Param 32)
 let lastAnimTime = 0;
 function tickVisualizer(ts) {
   if (animateScope && ts - lastAnimTime >= 33) {
@@ -924,13 +924,15 @@ function tickVisualizer(ts) {
     const shape = sPhase < atk
       ? Math.pow(sPhase / atk, 2) * (3 - 2 * (sPhase / atk))
       : Math.pow((1 - sPhase) / (1 - atk), 2);
-    const wobbleDepth = paramValues[4];
+    const effWobble = Math.min(1, paramValues[4] + 0.30 * simAftertouch);
     const wobbleEnv = shape * (accArr[sIdx] * 0.1);
-    const breathViz = Math.min(1, Math.max(0, 0.42 + 0.15 * paramValues[2] + 0.48 * wobbleDepth * wobbleEnv));
-    const vowelViz = Math.min(1, Math.max(0, paramValues[1] + wobbleDepth * 0.65 * wobbleEnv * (0.35 + 0.65 * vowArr[sIdx] * 0.1)));
+    const breathViz = Math.min(1, Math.max(0, 0.42 + 0.15 * Math.min(1, paramValues[2] + 0.45 * simAftertouch) + 0.48 * effWobble * wobbleEnv));
+    const vowelViz = Math.min(1, Math.max(0, paramValues[1] + 0.22 * simAftertouch + effWobble * 0.65 * wobbleEnv * (0.35 + 0.65 * vowArr[sIdx] * 0.1)));
+    const slot16 = 1 + Math.min(15, Math.max(0, Math.floor((cursor / accArr.length) * 16.0)));
     paramValues[30] = breathViz;
     paramValues[31] = vowelViz;
-    if (activeTabIdx === 1 || activeTabIdx === 3) {
+    if (paramValues.length > 32) paramValues[32] = slot16 / 16.0;
+    if (activeTabIdx === 1 || activeTabIdx === 3 || activeTabIdx >= 4) {
       render();
     }
   }

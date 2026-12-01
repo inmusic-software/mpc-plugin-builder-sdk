@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: MIT
 //
-// Signal flow (v1.2.1 — Aether Edition):
-//   MIDI (16-Note Mono Legato Stack + Velocity + Pitch Bend + Mod Wheel + Channel Aftertouch)
-//     -> 24-Pattern Circular-Breathing Phrase Engine (PPQ-locked + Pocket Offset + Tongue Snap + Sniff Chuff)
+// Signal flow (v1.3.0 — Aether Edition):
+//   MIDI (16-Note Mono Legato Stack + Velocity + Pitch Bend + Mod Wheel + Poly/Channel Aftertouch + CC64 Sustain Latch)
+//     -> 48-Pattern Circular-Breathing Phrase Engine (PPQ-locked + 70 ms Division Debounce + Pocket Offset + Tongue Snap + Sniff Chuff)
 //     -> Lip-Reed & Throat Exciter:
 //          * Narrow Asymmetric PolyBLEP Pulse (PW 6-14%) + 15% Saw + Wood DriftLFO
 //          * Vocal-Cord Throat Oscillator (Sub 0.5x Kargyraa / Unison / Fifth 1.5x / Dingo Bark swoop)
@@ -19,7 +19,7 @@
 //          * 100% wet Dual Stereo 3-Band SVF Formants (A-E-I-O-U) with +3..5% R-channel F2/F3 spread
 //     -> Stereo Acoustic Body Space (Dry / Wood / Cave / Aether, >180 Hz high-passed)
 //     -> Full ADSR Contour + Out Gain + Stereo-Linked 2 ms Lookahead-Aligned -0.5 dBFS Safety Limiter -> Out
-//     -> ~30 Hz Throttled Live Telemetry (Viz Breath & Viz Vowel)
+//     -> ~30 Hz Throttled Live Telemetry (Viz Breath, Viz Vowel & 16-Step Viz Step Playhead)
 
 #include "mpc_plugin.h"
 #include "dsp/adsr.h"
@@ -126,7 +126,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 24-Pattern Circular-Breathing & Tongue Phrasing Table
+// 48-Pattern Circular-Breathing & Tongue Phrasing Table (0..23 frozen, 24..47 v1.3)
 // ---------------------------------------------------------------------------
 enum class StepCurve : uint8_t {
     Perc = 0,     // crisp tongue attack, concave cheek decay
@@ -144,7 +144,10 @@ struct PhraseDef {
     uint16_t sniffMask;     // bitmask of circular-breathing inhale-sniff steps
 };
 
-static constexpr PhraseDef kPhrases[24] = {
+static constexpr int kNumPhrases = 48;
+
+static constexpr PhraseDef kPhrases[kNumPhrases] = {
+    // --- 0..23: Core v1.2 Patterns (frozen indices for 96-preset & project compatibility) ---
     // 0: Pulse — classic single cheek stroke per Wobble Rate
     {  1, StepCurve::Perc,    {10},                                                 {10},                                                 0x0000u },
     // 1: Aether Digiri — signature rolling syncopated Du-Ka-Ta-Sniff-Ba-Ta groove
@@ -193,6 +196,56 @@ static constexpr PhraseDef kPhrases[24] = {
     {  8, StepCurve::Chop,    { 9, 9, 9, 9, 9, 9, 9,10},                            { 0, 5,10, 3, 8, 2, 9, 6},                            0x0080u },
     // 23: Chaos Drift — non-repeating organic spline-accented phrasing
     {  8, StepCurve::Bounce,  { 9, 6, 8, 5,10, 4, 9, 7},                            { 8, 4, 9, 3,10, 2, 7, 6},                            0x0044u },
+
+    // --- 24..47: v1.3 Expanded Performance Sub-Banks (Trad / Club / Poly / Vowel+FX) ---
+    // 24: Yidaki Dhirrl — rapid Arnhem tongue-tip retroflex flutter
+    {  8, StepCurve::Perc,    {10, 8, 9, 7,10, 6, 9, 8},                            { 9, 6, 8, 5,10, 4, 8, 9},                            0x0088u },
+    // 25: Double Sniff — paired circular-breathing nasal air snatches
+    {  8, StepCurve::Bounce,  {10, 5, 4, 9, 8, 7, 5, 9},                            { 8, 3, 2, 9, 7, 6, 3,10},                            0x00C6u },
+    // 26: Offbeat Pump — 4x4 kick-ducking house/trance sidechain swell
+    {  4, StepCurve::Tide,    { 0, 5, 9,10},                                        { 0, 4, 8,10},                                        0x0008u },
+    // 27: Rolling 16T — 6-step rolling triplet psytrance gallop
+    {  6, StepCurve::Chop,    { 1, 9, 8,10, 7, 9},                                  { 1, 8, 6,10, 5, 9},                                  0x0020u },
+    // 28: Goa 3-3-2 — classic 3+3+2 tresillo progressive Goa accent driver
+    {  8, StepCurve::Perc,    {10, 3, 5,10, 3, 6,10, 7},                            {10, 2, 4, 9, 2, 5,10, 6},                            0x0080u },
+    // 29: Techno Rumble — dark warehouse off-kick cavernous sub surge
+    {  8, StepCurve::Tide,    { 2, 7, 9, 6, 2, 8,10, 7},                            { 1, 5, 7, 4, 1, 6, 9, 5},                            0x0080u },
+    // 30: Hardgroove — 16-step percussive loop-techno syncopated tongue pocket
+    { 16, StepCurve::Perc,    { 9, 3, 7,10, 2, 8, 6, 9, 9, 3, 8,10, 4, 9, 7,10},    { 8, 2, 6,10, 1, 7, 4, 8, 8, 2, 7,10, 3, 8, 6,10},    0x8080u },
+    // 31: 303 Accent 16 — acid formant-spike bassline with sharp staccato rests
+    { 16, StepCurve::Chop,    {10, 0, 7,10, 0, 9, 0, 8,10, 6, 0,10, 8, 0, 9,10},    {10, 0, 5, 9, 0,10, 0, 6, 9, 4, 0,10, 7, 0, 8,10},    0x8200u },
+    // 32: Trip-16 Fill — 3-beat rolling groove exploding into rapid turnaround whip
+    { 16, StepCurve::Chop,    { 2, 9, 8, 9, 2, 9, 8,10, 2, 9, 8, 9,10, 9,10,10},    { 1, 7, 6, 8, 1, 7, 6, 9, 1, 8, 7, 8,10, 8, 9,10},    0x9000u },
+    // 33: 5:16 Afro — 5-hit timeline bell cycle across 16 steps
+    { 16, StepCurve::Perc,    {10, 2, 3, 9, 2, 3,10, 2, 3, 4, 9, 2, 3,10, 4, 6},    { 9, 2, 3, 8, 2, 3,10, 2, 3, 4, 8, 2, 3, 9, 4, 6},    0x8400u },
+    // 34: 7:8 Balkan — 7-step 2+2+3 Aksak odd-meter ritual dance
+    {  7, StepCurve::Perc,    {10, 4, 9, 4,10, 6, 8},                               { 9, 3, 8, 3,10, 5, 7},                               0x0040u },
+    // 35: 9:16 Ritual — 9-hit dense Euclidean shamanic trance pulse
+    { 16, StepCurve::Bounce,  {10, 4, 9, 8, 3,10, 7, 9, 4,10, 8, 3, 9, 8,10, 5},    { 9, 3, 8, 7, 2,10, 6, 8, 3, 9, 7, 2, 8, 7,10, 4},    0x8220u },
+    // 36: DnB 2-Step — Amen / 2-step drum-and-bass sub & ghost-snap pocket
+    { 16, StepCurve::Perc,    {10, 6, 0, 3, 0, 0, 8, 4, 0, 5,10, 7, 0, 3, 8, 5},    { 9, 5, 0, 2, 0, 0, 8, 3, 0, 4,10, 6, 0, 2, 9, 4},    0x4080u },
+    // 37: Halftime Stomp — heavy halftime chest stomp with beat-3 vocal roar
+    {  8, StepCurve::Bounce,  {10, 5, 2, 0,10, 8, 4, 7},                            { 8, 4, 1, 0,10, 9, 3, 6},                            0x0080u },
+    // 38: AEIOU Sweep — smooth triangular A->E->I->O->U->O->I->E vocal arc
+    {  8, StepCurve::Tide,    { 8, 8, 9, 9,10, 9, 9, 8},                            { 0, 3, 5, 8,10, 8, 5, 3},                            0x0000u },
+    // 39: Talking Wah — speech-like Ya-Yo-Yi-Yu vocal syllable contour
+    {  8, StepCurve::Bounce,  {10, 6, 9, 4,10, 7, 8, 5},                            { 1, 8, 5,10, 0, 9, 4, 7},                            0x0088u },
+    // 40: Formant Ladder — 8-step ascending harmonic overtone staircase
+    {  8, StepCurve::Chop,    { 8, 8, 9, 9, 9, 9,10,10},                            { 0, 1, 3, 4, 6, 7, 9,10},                            0x0080u },
+    // 41: Stutter Gate — 16-step hard rhythmic trance-gate chopper
+    { 16, StepCurve::Chop,    {10, 9, 0,10, 9, 0,10, 0,10, 9, 0,10, 0,10, 0,10},    { 8, 7, 0, 9, 7, 0,10, 0, 8, 7, 0, 9, 0,10, 0,10},    0x8000u },
+    // 42: Swell-Drop 8 — 8-step reverse inhale crescendo into beat-8 vowel drop
+    {  8, StepCurve::Reverse, { 2, 3, 4, 6, 7, 8, 9,10},                            { 1, 2, 3, 5, 6, 8, 9,10},                            0x0080u },
+    // 43: Sniff Stutter — hyper-percussive quad inhale-chuff showcase
+    {  8, StepCurve::Perc,    {10, 6, 9, 6,10, 7, 9, 7},                            { 9, 3, 8, 3,10, 4, 8, 4},                            0x00AAu },
+    // 44: Ping-Pong Vow — alternating extreme A <-> U mouth-cavity bounce
+    {  8, StepCurve::Bounce,  { 9, 9, 8, 9, 9,10, 8, 9},                            { 0,10, 1, 9, 2,10, 0, 8},                            0x0080u },
+    // 45: Sub-to-Scream — dark U sub-floor snapping open into bright acid scream
+    {  4, StepCurve::Perc,    { 8, 7, 7,10},                                        { 0, 1, 2,10},                                        0x0008u },
+    // 46: Throat Mantra — 12-step ceremonial breath & overtone chant
+    { 12, StepCurve::Tide,    {10, 7, 5, 3, 9, 6, 4, 2,10, 8, 6, 4},                { 2, 4, 6, 8, 3, 5, 7, 9, 1, 5, 8,10},                0x0808u },
+    // 47: Laser Cascade — 8-step descending tongue-slap ricochet
+    {  8, StepCurve::Perc,    {10, 9, 8, 7, 6, 5, 4, 3},                            {10, 9, 7, 6, 5, 4, 2, 1},                            0x0080u },
 };
 
 // ---------------------------------------------------------------------------
@@ -521,6 +574,8 @@ public:
         kSustain,
         kVizBreath,
         kVizVowel,
+        // v1.3 Pattern Playhead Telemetry (appended at 32)
+        kVizStep,
         kNumParams
     };
 
@@ -530,7 +585,7 @@ public:
         i.name = "Didje";
         i.vendor = "PhilippeBack";
         i.uniqueId = MPC_FOURCC('D', 'd', 'j', '1');
-        i.version = 1201;
+        i.version = 1300;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -547,7 +602,7 @@ public:
         addParam(floatParam("vowel_morph",  "Vowel Morph",    0.0f, 100.0f,  30.0f, "%",  0));
         addParam(floatParam("breath_growl", "Breath Growl",   0.0f, 100.0f,  35.0f, "%",  0));
         addParam(choiceParam("wobble_rate", "Wobble Rate",
-                             {"1/2", "1/4", "1/4D", "1/8", "1/8D", "1/8T", "1/16", "1/16T", "1/32"}, 3));
+                             {"1/2", "1/4", "1/4D", "1/8", "1/8D", "1/8T", "1/16", "1/16T", "1/16D"}, 3));
         addParam(floatParam("wobble_depth", "Wobble Depth",   0.0f, 100.0f,  45.0f, "%",  0));
         addParam(floatParam("drone_tune",   "Drone Tune",   -24.0f,  24.0f,   0.0f, "st", 1));
         addParam(floatParam("bore_damp",    "Bore Damp",      0.0f, 100.0f,  40.0f, "%",  0));
@@ -557,14 +612,20 @@ public:
         addParam(floatParam("amp_attack",   "Attack",         2.0f, 250.0f,  18.0f, "ms", 0));
         addParam(floatParam("amp_release",  "Release",       20.0f, 450.0f, 140.0f, "ms", 0));
 
-        // 12..15: Circular-Breathing Phrasing Engine
+        // 12..15: Circular-Breathing Phrasing Engine (indices 0..23 frozen; 24..47 appended)
         addParam(choiceParam("phrase_pat", "Phrase Pat", {
             "Pulse", "Aether Digiri", "Wakata Roll", "Inhale Sniff",
             "Triplet Whip", "Psy Gallop", "Trip-Hop Sway", "3:4 Polyrhythm",
             "5:8 Euclidean", "7:16 Shaman", "Double Tongue", "Cheek Bounce",
             "Dingo Call", "Kookaburra", "Sub Throb", "Acid Squelch",
             "Neuro Chop", "Dub Offbeat", "Broken Beat", "Didje Roll 16",
-            "Breath Tide", "Reverse Suck", "Step Arp Vow", "Chaos Drift"
+            "Breath Tide", "Reverse Suck", "Step Arp Vow", "Chaos Drift",
+            "Yidaki Dhirrl", "Double Sniff", "Offbeat Pump", "Rolling 16T",
+            "Goa 3-3-2", "Techno Rumble", "Hardgroove", "303 Accent 16",
+            "Trip-16 Fill", "5:16 Afro", "7:8 Balkan", "9:16 Ritual",
+            "DnB 2-Step", "Halftime Stomp", "AEIOU Sweep", "Talking Wah",
+            "Formant Ladder", "Stutter Gate", "Swell-Drop 8", "Sniff Stutter",
+            "Ping-Pong Vow", "Sub-to-Scream", "Throat Mantra", "Laser Cascade"
         }, 0));
         addParam(floatParam("phrase_pocket", "Pocket Offs", -50.0f,  50.0f,   0.0f, "%",  0));
         addParam(floatParam("sniff_accent",  "Sniff Chuff",   0.0f, 100.0f,  25.0f, "%",  0));
@@ -588,7 +649,7 @@ public:
         addParam(floatParam("amp_decay",     "Decay",        20.0f,1500.0f, 180.0f, "ms", 0, 0.55f));
         addParam(floatParam("amp_sustain",   "Sustain",       0.0f, 100.0f, 100.0f, "%",  0));
 
-        // 30..31: Read-only 30 Hz live UI telemetry
+        // 30..32: Read-only live UI telemetry (non-automatable)
         Param vb = floatParam("viz_breath", "Viz Breath", 0.0f, 1.0f, 0.0f, "", 2);
         vb.automatable = false;
         addParam(vb);
@@ -596,6 +657,10 @@ public:
         Param vv = floatParam("viz_vowel", "Viz Vowel", 0.0f, 1.0f, 0.0f, "", 2);
         vv.automatable = false;
         addParam(vv);
+
+        Param vs = floatParam("viz_step", "Viz Step", 0.0f, 16.0f, 0.0f, "", 0);
+        vs.automatable = false;
+        addParam(vs);
 
         if (numParams() != kNumParams) mpc::log("Didje: parameter count mismatch");
 
@@ -663,6 +728,7 @@ public:
         throatSmoother_.setTime(20.0f, sr_);
         subSmoother_.setTime(20.0f, sr_);
         spaceMixSmoother_.setTime(25.0f, sr_);
+        polyAtSmoother_.setTime(55.0f, sr_);
         controllers_.prepare(sr_, 15.0f);
 
         reset();
@@ -672,6 +738,10 @@ public:
     {
         heldCount_ = 0;
         currentNote_ = -1;
+        sustainDown_ = false;
+        rawPolyAt_ = 0.0f;
+        rawChanAt_ = 0.0f;
+        atHoldoffSamples_ = 0;
         velNorm_ = 0.8f;
         pitchBendSt_ = 0.0f;
         tootTransient_ = 0.0f;
@@ -682,6 +752,11 @@ public:
         phraseCursor_ = 0.0;
         lastStepIdx_ = -1;
         prevStepPhase_ = 1.0f;
+        const int initWobble = mpc::clamp(getInt(kWobbleRate), 0, 8);
+        activeWobbleIdx_ = initWobble;
+        pendingWobbleIdx_ = initWobble;
+        wobbleDebounceSamples_ = 0;
+        suppressNextStepSlap_ = false;
 
         pulseOsc_.resetPhase();
         sawOsc_.resetPhase(0.17f);
@@ -736,11 +811,13 @@ public:
         throatSmoother_.snap(get(kThroatGrowl) * 0.01f);
         subSmoother_.snap(get(kSubWeight) * 0.01f);
         spaceMixSmoother_.snap(get(kSpaceMix) * 0.01f);
+        polyAtSmoother_.snap(0.0f);
 
         blocksSinceReset_ = 0;
         samplesSinceNotify_ = 0;
         lastSentBreathViz_ = -1.0f;
         lastSentVowelViz_ = -1.0f;
+        lastSentStepViz_ = -1;
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -766,7 +843,7 @@ public:
         const float width01 = get(kBodyWidth) * 0.01f;
         const float glideMs = get(kGlide);
 
-        const int phraseIdx = mpc::clamp(getInt(kPhrasePat), 0, 23);
+        const int phraseIdx = mpc::clamp(getInt(kPhrasePat), 0, kNumPhrases - 1);
         const PhraseDef& phrase = kPhrases[phraseIdx];
         const float pocketOffs = get(kPocketOffs) * 0.01f; // -0.50 .. +0.50 step
         const float sniffAmt01 = get(kSniffChuff) * 0.01f;
@@ -825,11 +902,29 @@ public:
         const float f23ScaleR = 1.0f + rShift;
 
         // Tempo-synced phrase clock (1 step per wobbleBeats; PPQ-locked when playing)
+        // 45 ms Q-Link debounce skips interim divisions during encoder sweeps while feeling instant on touch.
         static constexpr float kWobbleBeats[9] = {
-            2.0f, 1.0f, 1.5f, 0.5f, 0.75f, 0.3333333f, 0.25f, 0.1666667f, 0.125f
+            2.0f, 1.0f, 1.5f, 0.5f, 0.75f, 0.3333333f, 0.25f, 0.1666667f, 0.375f
         };
-        const int wobbleIdx = mpc::clamp(getInt(kWobbleRate), 0, 8);
-        const float stepBeats = kWobbleBeats[wobbleIdx];
+        const int rawWobbleIdx = mpc::clamp(getInt(kWobbleRate), 0, 8);
+        if (blocksSinceReset_ <= 4 || !ampEnv_.isActive()) {
+            activeWobbleIdx_ = rawWobbleIdx;
+            pendingWobbleIdx_ = rawWobbleIdx;
+            wobbleDebounceSamples_ = 0;
+        } else {
+            if (rawWobbleIdx != pendingWobbleIdx_) {
+                pendingWobbleIdx_ = rawWobbleIdx;
+                wobbleDebounceSamples_ = (int)(0.045 * sr_);
+            }
+            if (pendingWobbleIdx_ != activeWobbleIdx_) {
+                wobbleDebounceSamples_ -= n;
+                if (wobbleDebounceSamples_ <= 0) {
+                    activeWobbleIdx_ = pendingWobbleIdx_;
+                    suppressNextStepSlap_ = true;
+                }
+            }
+        }
+        const float stepBeats = kWobbleBeats[activeWobbleIdx_];
         const double bpm = (ctx.transport.bpm > 20.0) ? ctx.transport.bpm : 120.0;
         const double stepsPerSample = (bpm / (60.0 * sr_)) / (double)stepBeats;
         if (ctx.transport.playing && ctx.transport.ppqValid) {
@@ -843,6 +938,7 @@ public:
         int ctrlRemaining = 0;
         float blockPeakBreath = 0.0f;
         float lastMorphViz = get(kVowelMorph) * 0.01f;
+        int lastDisplayStep16 = 0;
 
         for (int s = 0; s < n; ++s) {
             while (midiIdx < ctx.numMidiEvents && ctx.midi[midiIdx].sampleOffset <= s) {
@@ -854,14 +950,28 @@ public:
             }
 
             controllers_.tick();
+            float shapedAtTarget = 0.0f;
+            if (atHoldoffSamples_ > 0) {
+                --atHoldoffSamples_;
+            } else if (heldCount_ > 0) {
+                // MPC FSR pads produce ~30..65 pressure under normal resting finger weight regardless of velocity curve.
+                // A 32% deadzone + cubic (u^3) taper + 80 ms post-strike guard keeps resting notes pure and progressive.
+                const float rawAt = std::max(rawPolyAt_, rawChanAt_);
+                const float uAt = mpc::clamp((rawAt - 0.32f) * (1.0f / 0.68f), 0.0f, 1.0f);
+                shapedAtTarget = uAt * uAt * uAt;
+            }
+            polyAtSmoother_.setTarget(shapedAtTarget);
+            const float at = polyAtSmoother_.process();
             const float outGain = outGainSmoother_.process();
             const float baseVowel = vowelSmoother_.process();
             const float baseBreath = breathSmoother_.process();
             const float lipDrive01 = lipDriveSmoother_.process();
             const float baseToot = tootSmoother_.process();
-            const float throatAmt = throatSmoother_.process();
+            const float throatAmt = mpc::clamp(throatSmoother_.process() + 0.12f * at, 0.0f, 1.0f);
             const float subWeight = subSmoother_.process();
             const float spaceMix = spaceMixSmoother_.process();
+            const float effWobbleDepth = mpc::clamp(wobbleDepth01 + 0.16f * at * (1.0f - 0.50f * wobbleDepth01), 0.0f, 1.0f);
+            const float effLipDrive = mpc::clamp(lipDrive01 + 0.14f * at * (1.0f - 0.70f * lipDrive01), 0.0f, 1.0f);
 
             const float amp = ampEnv_.process();
             if (!ampEnv_.isActive()) {
@@ -894,6 +1004,11 @@ public:
             int stepIdx = (int)phraseCursor_;
             if (stepIdx >= patLen) stepIdx = 0;
             const float stepPhase = (float)(phraseCursor_ - std::floor(phraseCursor_));
+            // Snap playhead LED to actual pattern steps (4-step -> 1/5/9/13, 8-step -> 1/3/5/7/9/11/13/15, 16-step -> 1..16)
+            // so the MPC's ~30 Hz UI stays dead-on aligned with audio accents at 1/8, 1/16 and 1/16D.
+            lastDisplayStep16 = (patLen == 1)
+                ? (1 + mpc::clamp((int)(stepPhase * 4.0f), 0, 3) * 4)
+                : (1 + mpc::clamp((stepIdx * 16) / patLen, 0, 15));
             phraseCursor_ += stepsPerSample;
             if (phraseCursor_ >= (double)patLen) phraseCursor_ -= (double)patLen;
 
@@ -902,11 +1017,15 @@ public:
             const bool isSniffStep = ((phrase.sniffMask >> stepIdx) & 1u) != 0u;
 
             // Detect every step boundary (including single-step Pulse wraps where stepIdx stays 0!)
-            const bool stepWrapped = (stepIdx != lastStepIdx_) || (stepPhase < prevStepPhase_ - 0.35f);
+            bool stepWrapped = (stepIdx != lastStepIdx_) || (stepPhase < prevStepPhase_ - 0.35f);
             prevStepPhase_ = stepPhase;
             lastStepIdx_ = stepIdx;
-            if (stepWrapped && wobbleDepth01 > 0.04f && stepAcc >= 0.65f) {
-                const float trigAmt = stepAcc * wobbleDepth01;
+            if (suppressNextStepSlap_) {
+                stepWrapped = false;
+                suppressNextStepSlap_ = false;
+            }
+            if (stepWrapped && effWobbleDepth > 0.04f && stepAcc >= 0.65f) {
+                const float trigAmt = stepAcc * effWobbleDepth;
                 slapPitchEnv_ = std::max(slapPitchEnv_, snapAmt01 * trigAmt * 0.85f);
                 slapClickEnv_ = std::max(slapClickEnv_, snapAmt01 * trigAmt * 0.90f);
                 if (slapPitchEnv_ > 0.015f) {
@@ -967,18 +1086,19 @@ public:
                 slapFilter_.set(680.0f + 1650.0f * slapClickEnv_, 0.66f + 0.18f * snapAmt01);
 
                 // Hoist post-formant drive & reciprocal loudness compensation to control rate
-                const float ctrlEdge = mpc::clamp((lipDrive01 - 0.20f) * 1.25f, 0.0f, 1.0f);
+                const float ctrlEdge = mpc::clamp((effLipDrive - 0.20f) * 1.25f, 0.0f, 1.0f);
                 const float ctrlEdgeSq = ctrlEdge * ctrlEdge;
                 postDrive_ = 1.0f + 2.4f * ctrlEdgeSq;
-                postComp_ = 1.0f / ((1.0f + 1.05f * ctrlEdgeSq) * (0.88f + 0.36f * lipDrive01));
+                postComp_ = 1.0f / ((1.0f + 1.05f * ctrlEdgeSq) * (0.88f + 0.36f * effLipDrive));
 
                 // Formant sweep: manual base + phrase vowel throw + tongue-slap vowel whip + sniff pinch + CC1/AT
-                const float exprBoost = 0.35f * controllers_.modWheel() + 0.40f * controllers_.aftertouch();
-                const float phraseThrow = wobbleDepth01 * (0.68f * wobbleEnv * (0.35f + 0.65f * stepVow) + 0.18f * bodyEnv_);
+                // Gentle +0.10 AT vowel warmth and headroom-scaled +0.06 formant Q avoid 3 kHz 'I' / high-Q whistling.
+                const float exprBoost = 0.35f * controllers_.modWheel() + 0.10f * at;
+                const float phraseThrow = effWobbleDepth * (0.68f * wobbleEnv * (0.35f + 0.65f * stepVow) + 0.18f * bodyEnv_);
                 const float slapWhip = slapPitchEnv_ * 0.42f;
-                const float sniffPinch = sniffEnv * sniffAmt01 * wobbleDepth01 * 0.22f;
+                const float sniffPinch = sniffEnv * sniffAmt01 * effWobbleDepth * 0.22f;
                 const float morphPos = mpc::clamp(baseVowel + phraseThrow + slapWhip + sniffPinch + exprBoost, 0.0f, 1.0f);
-                const float focus = mpc::clamp(0.15f + 0.78f * vowelPeak01 + 0.12f * baseBreath, 0.0f, 1.0f);
+                const float focus = mpc::clamp(0.15f + 0.78f * vowelPeak01 + 0.12f * baseBreath + 0.06f * at * (1.0f - vowelPeak01), 0.0f, 1.0f);
                 formantsL_.update(morphPos, focus, 1.0f);
                 formantsR_.update(morphPos, focus, f23ScaleR);
                 lastMorphViz = morphPos;
@@ -986,12 +1106,12 @@ public:
 
             // Stage 1: Lip-Reed & Throat Exciter
             // Lip Drive morphs continuously from soft rounded flute-wood sine (0%) -> eucalyptus pulse/saw (35%) -> wavefolded brassy snarl (100%)
-            const float breathAmt = mpc::clamp(baseBreath + 0.35f * controllers_.aftertouch(), 0.0f, 1.0f);
+            const float breathAmt = mpc::clamp(baseBreath + 0.20f * at * (1.0f - 0.50f * baseBreath), 0.0f, 1.0f);
             const float dcFreePulse = pulseOsc_.process() - (2.0f * curPulsePw_ - 1.0f);
             const float sawSig = sawOsc_.process();
             const float sineSig = reedSine_.process();
-            const float softBlend = mpc::clamp(1.0f - lipDrive01 * 1.65f, 0.0f, 1.0f);
-            const float edgeBlend = mpc::clamp((lipDrive01 - 0.20f) * 1.25f, 0.0f, 1.0f);
+            const float softBlend = mpc::clamp(1.0f - effLipDrive * 1.65f, 0.0f, 1.0f);
+            const float edgeBlend = mpc::clamp((effLipDrive - 0.20f) * 1.25f, 0.0f, 1.0f);
             float rawExc = softBlend * (0.80f * sineSig + 0.20f * dcFreePulse)
                          + (1.0f - softBlend) * (0.56f * dcFreePulse + 0.44f * sawSig);
 
@@ -1006,12 +1126,12 @@ public:
 
             const float whiteOrPink = pink_.process();
             const float breathNz = breathFilter_.process(whiteOrPink, SVF::Mode::Bandpass) * (0.08f + 0.52f * breathAmt);
-            const float sniffNz = sniffFilter_.process(whiteOrPink, SVF::Mode::Bandpass) * (sniffEnv * sniffAmt01 * (0.25f + 0.65f * wobbleDepth01));
+            const float sniffNz = sniffFilter_.process(whiteOrPink, SVF::Mode::Bandpass) * (sniffEnv * sniffAmt01 * (0.25f + 0.65f * effWobbleDepth));
 
             // Continuous-slope asymmetric lip saturation + high-drive sinusoidal wavefolder
-            const float driveGain = 0.72f + 2.65f * lipDrive01 + 0.60f * breathAmt + 0.32f * wobbleDepth01 * wobbleEnv;
+            const float driveGain = 0.72f + 2.65f * effLipDrive + 0.60f * breathAmt + 0.32f * effWobbleDepth * wobbleEnv;
             const float u = (rawExc + breathNz + sniffNz) * driveGain;
-            const float tanhCore = fastTanh(u + (0.10f + 0.26f * lipDrive01) * u * u);
+            const float tanhCore = fastTanh(u + (0.10f + 0.26f * effLipDrive) * u * u);
             const float folded = fastSin01(0.25f + u * (0.18f + 0.52f * edgeBlend));
             const float exciter = excDcBlocker_.process((1.0f - 0.52f * edgeBlend) * tanhCore + (0.64f * edgeBlend) * folded);
 
@@ -1046,9 +1166,10 @@ public:
             // Stage 3: Post-bore Overblow Toot & 160 Hz Mono Sub / 100% Wet Stereo Formants
             tootTransient_ *= tootDecayCoef_;
             const float velScale = 1.0f - velExpr01 + velExpr01 * velNorm_;
-            const float tootAmt = mpc::clamp(baseToot * 0.45f + tootTransient_ * velScale * (0.25f + 0.85f * baseToot), 0.0f, 1.0f);
+            const float tootAt = at * baseToot * 0.15f;
+            const float tootAmt = mpc::clamp(baseToot * 0.45f + tootTransient_ * velScale * (0.25f + 0.85f * baseToot) + tootAt, 0.0f, 1.0f);
             const float tootSat = fastTanh(tootOsc_.process() * (1.25f + 0.75f * tootAmt)) * tootAmt * 0.52f;
-            const float droneDuck = 1.0f - 0.35f * mpc::clamp(tootTransient_ * (0.2f + 0.8f * baseToot), 0.0f, 1.0f);
+            const float droneDuck = 1.0f - 0.35f * mpc::clamp(tootTransient_ * (0.2f + 0.8f * baseToot) + 0.4f * tootAt, 0.0f, 1.0f);
             const float boreDucked = boreOut * droneDuck;
 
             const float boreAbs = std::fabs(boreDucked);
@@ -1087,24 +1208,24 @@ public:
             const float subMono = subSplit * subGain + subOct;
 
             // Feed upper harmonics + direct lip-buzz edge through a single pre-formant saturator (saves 10 fastTanh/sample vs per-band SVF drive!)
-            const float buzzRaw = (boreDucked - subSplit) * (0.76f + 0.55f * lipDrive01) + (0.32f * edgeBlend) * exciter;
-            const float preFormDrive = 1.0f + 3.2f * lipDrive01 * lipDrive01;
-            const float buzzShaped = (preFormDrive > 1.02f) ? (fastTanh(buzzRaw * preFormDrive) * (1.0f + 0.35f * lipDrive01)) : buzzRaw;
+            const float buzzRaw = (boreDucked - subSplit) * (0.76f + 0.55f * effLipDrive) + (0.32f * edgeBlend) * exciter;
+            const float preFormDrive = 1.0f + 3.2f * effLipDrive * effLipDrive;
+            const float buzzShaped = (preFormDrive > 1.02f) ? (fastTanh(buzzRaw * preFormDrive) * (1.0f + 0.35f * effLipDrive)) : buzzRaw;
             const float rawFormL = formantsL_.process(buzzShaped);
             const float rawFormR = formantsR_.process(buzzShaped);
             const float formantsOutL = fastTanh(rawFormL * postDrive_) * postComp_;
             const float formantsOutR = fastTanh(rawFormR * postDrive_) * postComp_;
 
             // Tongue Snap deepens rhythmic mouth-occlusion between strokes and snaps open on accents
-            const float snapGate = 1.0f - (wobbleDepth01 * snapAmt01 * 0.58f * (1.0f - wobbleEnv));
-            const float puffGain = snapGate * (1.0f + wobbleDepth01 * 0.24f * (wobbleEnv - 0.25f)) + 0.22f * slapPitchEnv_;
+            const float snapGate = 1.0f - (effWobbleDepth * snapAmt01 * 0.58f * (1.0f - wobbleEnv));
+            const float puffGain = snapGate * (1.0f + effWobbleDepth * 0.24f * (wobbleEnv - 0.25f)) + 0.22f * slapPitchEnv_;
             const float snapClickDirect = woodKnock * 0.46f;
             const float vocalL = (subMono + formantsOutL * 1.42f) * puffGain + tootSat + snapClickDirect;
             const float vocalR = (subMono + formantsOutR * 1.42f) * puffGain + tootSat + snapClickDirect;
 
-            // Stage 4: ADSR Contour, Stereo Acoustic Space, Out Gain & Safety Limiter
+            // Stage 4: ADSR Contour, Aftertouch Presence Swell, Stereo Acoustic Space, Out Gain & Safety Limiter
             const float ampVel = (1.0f - 0.48f * velExpr01) + 0.48f * velExpr01 * velNorm_;
-            const float gainScale = 0.86f * amp * ampVel * outGain;
+            const float gainScale = 0.86f * amp * ampVel * (1.0f + 0.12f * at) * outGain;
             float L = vocalL * gainScale;
             float R = vocalR * gainScale;
 
@@ -1115,7 +1236,7 @@ public:
             outL[s] = L;
             if (outR) outR[s] = R;
 
-            const float breathVizInst = mpc::clamp(0.55f * bodyEnv_ * 2.2f + 0.45f * wobbleDepth01 * wobbleEnv, 0.0f, 1.0f);
+            const float breathVizInst = mpc::clamp(0.55f * bodyEnv_ * 2.2f + 0.45f * effWobbleDepth * wobbleEnv, 0.0f, 1.0f);
             if (breathVizInst > blockPeakBreath) blockPeakBreath = breathVizInst;
         }
 
@@ -1123,7 +1244,7 @@ public:
             handleMidi(ctx.midi[midiIdx++], glideMs, velExpr01, ctx.transport.playing, pocketOffs, phrase.length);
         }
 
-        // Preset sync & ~30 Hz throttled UI visualizer telemetry (guarded after state-load settle)
+        // Preset sync & throttled UI visualizer telemetry (guarded after state-load settle)
         if (++blocksSinceReset_ > 4) {
             if (currentProgram_ != lastProgram_) {
                 lastProgram_ = currentProgram_;
@@ -1137,8 +1258,15 @@ public:
 
             const float breathViz = ampEnv_.isActive() ? blockPeakBreath : 0.0f;
             const float vowelViz = ampEnv_.isActive() ? lastMorphViz : (get(kVowelMorph) * 0.01f);
+            const int stepViz = ampEnv_.isActive() ? lastDisplayStep16 : 0;
             set(kVizBreath, breathViz);
             set(kVizVowel, vowelViz);
+            set(kVizStep, (float)stepViz);
+
+            if (stepViz != lastSentStepViz_) {
+                lastSentStepViz_ = stepViz;
+                notifyHostParameterChanged(kVizStep);
+            }
 
             samplesSinceNotify_ += n;
             const int notifyInterval = std::max(128, (int)(sr_ / 30.0));
@@ -1220,6 +1348,11 @@ private:
                 heldNotes_[kMaxHeld - 1] = note;
             }
 
+            rawPolyAt_ = 0.0f;
+            if (freshAttack) {
+                rawChanAt_ = 0.0f;
+            }
+            atHoldoffSamples_ = (int)(0.080 * sr_);
             currentNote_ = note;
             velNorm_ = vel;
             if (freshAttack || glideMs <= 1.0f) {
@@ -1267,17 +1400,49 @@ private:
             if (heldCount_ > 0) {
                 currentNote_ = heldNotes_[heldCount_ - 1];
                 noteSmoother_.setTarget((float)currentNote_);
+                rawPolyAt_ = 0.0f;
                 forceCtrlUpdate_ = true;
-            } else {
+            } else if (!sustainDown_) {
+                rawPolyAt_ = 0.0f;
+                rawChanAt_ = 0.0f;
                 ampEnv_.noteOff();
+            } else {
+                rawPolyAt_ = 0.0f;
+                rawChanAt_ = 0.0f;
             }
         } else if (ev.isAllNotesOff()) {
             heldCount_ = 0;
+            sustainDown_ = false;
+            rawPolyAt_ = 0.0f;
+            rawChanAt_ = 0.0f;
             ampEnv_.noteOff();
         } else if (ev.isPitchBend()) {
             pitchBendSt_ = ((float)ev.pitchBend() / 8192.0f) * 2.0f;
             forceCtrlUpdate_ = true;
+        } else if (ev.status() == 0xA0) {
+            // Polyphonic Key Pressure (0xA0): native default on MPC standalone pads
+            if (ev.data[1] == currentNote_ || heldCount_ <= 1) {
+                rawPolyAt_ = (float)ev.data[2] / 127.0f;
+            }
+        } else if (ev.isAftertouch()) {
+            rawChanAt_ = (float)ev.data[1] / 127.0f;
         } else {
+            if (ev.isController()) {
+                const int ccNum = ev.controller();
+                if (ccNum == 64) {
+                    const bool wasDown = sustainDown_;
+                    sustainDown_ = (ev.controllerValue() >= 64);
+                    if (wasDown && !sustainDown_ && heldCount_ == 0) {
+                        rawPolyAt_ = 0.0f;
+                        rawChanAt_ = 0.0f;
+                        ampEnv_.noteOff();
+                    }
+                } else if (ccNum == 121) {
+                    sustainDown_ = false;
+                    rawPolyAt_ = 0.0f;
+                    rawChanAt_ = 0.0f;
+                }
+            }
             controllers_.handle(ev);
         }
     }
@@ -1493,7 +1658,7 @@ private:
         });
 
         addPreset("PSY: Hi-Tech Chatter", {
-            {kOutGain, -5.0f}, {kVowelMorph, 22.0f}, {kBreathGrowl, 34.0f}, {kWobbleRate, 8.0f},
+            {kOutGain, -5.0f}, {kVowelMorph, 22.0f}, {kBreathGrowl, 34.0f}, {kWobbleRate, 7.0f},
             {kWobbleDepth, 86.0f}, {kPhrasePat, 10.0f}, {kTongueSnap, 92.0f}, {kBoreModel, 1.0f},
             {kBoreDamp, 15.0f}, {kVowelPeak, 86.0f}, {kLipDrive, 64.0f}, {kAttack, 3.0f}, {kRelease, 65.0f}
         });
@@ -1973,14 +2138,22 @@ private:
 
     // Smoothers
     Smoother noteSmoother_, outGainSmoother_, vowelSmoother_, breathSmoother_, lipDriveSmoother_;
-    Smoother tootSmoother_, throatSmoother_, subSmoother_, spaceMixSmoother_;
+    Smoother tootSmoother_, throatSmoother_, subSmoother_, spaceMixSmoother_, polyAtSmoother_;
 
     // Voice & modulation runtime state
     int heldNotes_[kMaxHeld] = {};
     int heldCount_ = 0;
     int currentNote_ = -1;
+    bool sustainDown_ = false;
     bool snapBoreDelay_ = true;
     bool forceCtrlUpdate_ = true;
+    bool suppressNextStepSlap_ = false;
+    int activeWobbleIdx_ = 3;
+    int pendingWobbleIdx_ = 3;
+    int wobbleDebounceSamples_ = 0;
+    int atHoldoffSamples_ = 0;
+    float rawPolyAt_ = 0.0f;
+    float rawChanAt_ = 0.0f;
     float velNorm_ = 0.8f;
     float pitchBendSt_ = 0.0f;
     float curPulsePw_ = 0.10f;
@@ -2019,6 +2192,7 @@ private:
     int samplesSinceNotify_ = 0;
     float lastSentBreathViz_ = -1.0f;
     float lastSentVowelViz_ = -1.0f;
+    int lastSentStepViz_ = -1;
     int lastProgram_ = 0;
 };
 

@@ -1,7 +1,7 @@
-# Didje - User Guide
+﻿# Didje - User Guide
 
 **Aether Edition Physical-Modeling & Circular-Breathing Didgeridoo Synthesizer**  
-**Manual Version 1.2** · **PhilippeBack**
+**Manual Version 1.3** · **PhilippeBack**
 
 ---
 
@@ -74,20 +74,20 @@
 |---|---|---|
 | **F1** | **PERFORM** | Complete 16-control live performance surface covering vowels, phrase groove, bore, sub, throat, space, and output. |
 | **F2** | **GROOVE** | Deep circular-breathing phrasing lab (**Phrase Pat**, **Pocket Offs**, **Tongue Snap**, **Sniff Chuff**, **Wood Drift**) + live **Aether Bore & Formant** display. |
-| **F3** | **BORE+VOX** | Tube acoustics (**Bore Model**), throat vocalization (**Throat Tune**, **Throat Growl**), and overblow harmonics (**Toot Harm**). |
+| **F3** | **BORE+VOX** | Tube acoustics (**Bore Model**), throat vocalization (**Throat Tune**, **Throat Growl**), overblow harmonics (**Toot Harm**), and **Pocket Offs** utility. |
 | **F4** | **SPACE** | Acoustic space (**Space Type**, **Space Size**, **Space Mix**), 4-fader **Attack / Decay / Sustain / Release** envelope, pitch glide, and live display. |
-| **F5** | **PATTERNS** | **24-Pad Direct Phrase Launcher** (`6 × 4` instant-touch grid with baked step-accent barcodes & amber sniff markers) + live **Wobble Rate / Depth / Pocket / Tongue Snap** row. |
+| **F5** | **PAT TRAD / CLUB / POLY / VOW** | **48-Pattern Direct Phrase Launcher** (`4` sub-pages cycled with **F5**, `12` instant-touch tiles per bank), **9 Direct-Tap Division Buttons** (`1/2..1/16D`), **Live 16-Step Playhead & Formant Cursor**, and bottom **Vowel Morph / Vowel Peak / Wobble Depth / Tongue Snap** Q-Links. |
 
 ### 4.2 Hardware Q-Link Mapping Matrix (`"qlinkGroups": "rows"`)
 
 Each horizontal row of 4 controls maps to one hardware Q-Link bank (or the 4 rows of the 16-knob grid on MPC Live / One / X: Row 1 = **Q-Link 13–16**, Row 2 = **Q-Link 9–12**, Row 3 = **Q-Link 5–8**, Row 4 = **Q-Link 1–4**).
 
-| Row (Q-Links) | **F1: PERFORM** | **F2: GROOVE** | **F3: BORE+VOX** | **F4: SPACE** | **F5: PATTERNS** |
+| Row (Q-Links) | **F1: PERFORM** | **F2: GROOVE** | **F3: BORE+VOX** | **F4: SPACE** | **F5: PAT (SubTabs 1–4)** |
 |---|---|---|---|---|---|
-| **Row 1 (13–16)** | Vowel Morph · Vowel Peak · Breath Growl · Lip Drive | Phrase Pat · Wobble Rate · Wobble Depth · Pocket Offs | Bore Model · Drone Tune · Bore Damp · Sub Weight | Space Type · Space Size · Space Mix · Body Width | *(Grid — Q13–16: Vowel, Peak, Breath, Lip)* |
-| **Row 2 (9–12)** | Phrase Pat · Wobble Rate · Wobble Depth · Pocket Offs | Tongue Snap · Sniff Chuff · Vowel Morph · Vowel Peak | Lip Drive · Breath Growl · Tongue Snap · Wood Drift | Attack · Decay · Sustain · Release | *(Grid — Q9–12: Sniff, Sub, Toot, Throat)* |
-| **Row 3 (5–8)** | Drone Tune · Bore Damp · Sub Weight · Toot / Overb | Wood Drift · Vel Expr · Glide · Breath Growl | Throat Tune · Throat Growl · Vowel Morph · Vowel Peak | Glide · Drone Tune · Vel Expr · Out Gain | *(Grid — Q5–8: Damp, Space, Width, Gain)* |
-| **Row 4 (1–4)** | Throat Growl · Space Mix · Body Width · Out Gain | *(Visualizer — Q1–4: Sub, Toot, Width, Gain)* | Toot Harm · Toot / Overb · Vel Expr · Body Width | *(Visualizer — Q1–4: Sub, Toot, Width, Gain)* | Wobble Rate · Wobble Depth · Pocket Offs · Tongue Snap |
+| **Row 1 (13–16)** | Vowel Morph · Vowel Peak · Breath Growl · Lip Drive | Phrase Pat · Wobble Rate · Wobble Depth · Pocket Offs | Bore Model · Drone Tune · Bore Damp · Sub Weight | Space Type · Space Size · Space Mix · Body Width | *(Pads — Q13–16: Rate, Pat, Breath, Lip)* |
+| **Row 2 (9–12)** | Phrase Pat · Wobble Rate · Wobble Depth · Pocket Offs | Tongue Snap · Sniff Chuff · Vowel Morph · Vowel Peak | Lip Drive · Breath Growl · Tongue Snap · Wood Drift | Attack · Decay · Sustain · Release | *(Pads — Q9–12: Sniff, Sub, Toot, Throat)* |
+| **Row 3 (5–8)** | Drone Tune · Bore Damp · Sub Weight · Toot / Overb | Wood Drift · Vel Expr · Glide · Breath Growl | Throat Tune · Throat Growl · Vowel Morph · Vowel Peak | Glide · Drone Tune · Vel Expr · Out Gain | *(Pads — Q5–8: Damp, Space, Width, Gain)* |
+| **Row 4 (1–4)** | Throat Growl · Space Mix · Body Width · Out Gain | *(Visualizer — Q1–4: Sub, Toot, Width, Gain)* | Toot Harm · Toot / Overb · Pocket Offs · Body Width | *(Visualizer — Q1–4: Sub, Toot, Width, Gain)* | Vowel Morph · Vowel Peak · Wobble Depth · Tongue Snap |
 
 ### 4.3 Live Aether Bore & Formant Visualizer
 On **GROOVE** (**F2**) and **SPACE** (**F4**), Row 4 displays a dual-layer ~30 Hz real-time acoustic scope:
@@ -128,8 +128,8 @@ On **GROOVE** (**F2**) and **SPACE** (**F4**), Row 4 displays a dual-layer ~30 H
 |---|---|---|---|
 | **Vowel Morph** | `vowel_morph` (`1`) | `0–100%` (`30%`) | Base tongue position across the 100%-wet stereo **A → E → I → O → U** SVF formant banks. |
 | **Vowel Peak** | `formant_res` (`21`) | `0–100%` (`45%`) | Resonance/focus (`Q`) of the 3 formant bands, from woody talk (`0%`) to acid formant whistle (`100%`). |
-| **Phrase Pat** | `phrase_pat` (`12`) | `24` patterns (`Pulse`) | Selects the multi-step circular-breathing accent, vowel-throw, and inhale-sniff sequence (see table below). |
-| **Wobble Rate** | `wobble_rate` (`3`) | `1/2` .. `1/32` (`1/8`) | Tempo-synced step subdivision locked to MPC song PPQ when playing (retriggers cleanly on fresh Note On when stopped). |
+| **Phrase Pat** | `phrase_pat` (`12`) | `48` patterns (`Pulse`) | Selects the multi-step circular-breathing accent, vowel-throw, and inhale-sniff sequence (`0–23` Core + `24–47` Expanded Sub-Banks). |
+| **Wobble Rate** | `wobble_rate` (`3`) | `1/2` .. `1/16D` (`1/8`) | Tempo-synced step subdivision locked to MPC song PPQ (with 70 ms Q-Link sweep debounce + 9 direct-tap buttons on **F5** for click-free division jumps). |
 | **Wobble Depth** | `wobble_depth` (`4`) | `0–100%` (`45%`) | Depth of rhythmic formant throws, cheek-puff amplitude modulation, and lip pressure pulses. |
 | **Pocket Offs** | `phrase_pocket` (`13`) | `–50% to +50%` (`0%`) | Shifts phrase timing behind (`+`) or ahead of (`–`) the beat so bass accents sit cleanly in the pocket around kick transients. |
 | **Sniff Chuff** | `sniff_accent` (`14`) | `0–100%` (`25%`) | Injects a crisp `2.35 kHz` nasal inhale air burst and F2/F3 vowel pinch on circular-breathing sniff steps. |
@@ -161,6 +161,30 @@ On **GROOVE** (**F2**) and **SPACE** (**F4**), Row 4 displays a dual-layer ~30 H
 | `21` | **Reverse Suck** | `2` · Reverse | Backward suction swell into beat boundary |
 | `22` | **Step Arp Vow** | `8` · Chop | Stepped **A-E-I-O-U** harmonic vowel sequencer |
 | `23` | **Chaos Drift** | `8` · Bounce | Non-repeating spline-modulated organic phrasing |
+| `24` | **Yidaki Dhirrl** | `8` · Percussive | Rapid Arnhem retroflex tongue-tip flutter (`PAT TRAD`) |
+| `25` | **Double Sniff** | `8` · Bounce | Paired circular-breathing nasal air snatches (`PAT TRAD`) |
+| `26` | **Offbeat Pump** | `4` · Tide | 4x4 kick-ducking house/trance sidechain swell (`PAT CLUB`) |
+| `27` | **Rolling 16T** | `6` · Chop | 6-step rolling triplet psytrance gallop (`PAT CLUB`) |
+| `28` | **Goa 3-3-2** | `8` · Percussive | Classic `3+3+2` tresillo progressive Goa accent driver (`PAT CLUB`) |
+| `29` | **Techno Rumble** | `8` · Tide | Dark warehouse off-kick cavernous sub surge (`PAT CLUB`) |
+| `30` | **Hardgroove** | `16` · Percussive | Percussive loop-techno syncopated tongue pocket (`PAT CLUB`) |
+| `31` | **303 Accent 16** | `16` · Chop | Acid formant-spike bassline with sharp staccato rests (`PAT CLUB`) |
+| `32` | **Trip-16 Fill** | `16` · Chop | 3-beat rolling groove exploding into rapid turnaround whip (`PAT CLUB`) |
+| `33` | **5:16 Afro** | `16` · Percussive | 5-hit timeline bell cycle across 16 steps (`PAT POLY`) |
+| `34` | **7:8 Balkan** | `7` · Percussive | `2+2+3` Aksak odd-meter ritual dance (`PAT POLY`) |
+| `35` | **9:16 Ritual** | `16` · Bounce | 9-hit dense Euclidean shamanic trance pulse (`PAT POLY`) |
+| `36` | **DnB 2-Step** | `16` · Percussive | Amen / 2-step drum-and-bass sub & ghost-snap pocket (`PAT POLY`) |
+| `37` | **Halftime Stomp** | `8` · Bounce | Heavy halftime chest stomp with beat-3 vocal roar (`PAT POLY`) |
+| `38` | **AEIOU Sweep** | `8` · Tide | Smooth triangular `A → E → I → O → U → O → I → E` vocal arc (`PAT VOW`) |
+| `39` | **Talking Wah** | `8` · Bounce | Speech-like *Ya-Yo-Yi-Yu* vocal syllable contour (`PAT VOW`) |
+| `40` | **Formant Ladder** | `8` · Chop | 8-step ascending harmonic overtone staircase (`PAT VOW`) |
+| `41` | **Stutter Gate** | `16` · Chop | 16-step hard rhythmic trance-gate chopper (`PAT VOW`) |
+| `42` | **Swell-Drop 8** | `8` · Reverse | 8-step reverse inhale crescendo into beat-8 vowel drop (`PAT VOW`) |
+| `43` | **Sniff Stutter** | `8` · Percussive | Hyper-percussive quad inhale-chuff showcase (`PAT VOW`) |
+| `44` | **Ping-Pong Vow** | `8` · Bounce | Alternating extreme `A ↔ U` mouth-cavity bounce (`PAT VOW`) |
+| `45` | **Sub-to-Scream** | `4` · Percussive | Dark `U` sub-floor snapping open into bright acid scream (`PAT VOW`) |
+| `46` | **Throat Mantra** | `12` · Tide | 12-step ceremonial breath & overtone chant (`PAT VOW`) |
+| `47` | **Laser Cascade** | `8` · Percussive | 8-step descending tongue-slap ricochet (`PAT VOW`) |
 
 ### 5.4 Acoustic Canyon/Aether Space & ADSR Contour
 
@@ -177,14 +201,32 @@ On **GROOVE** (**F2**) and **SPACE** (**F4**), Row 4 displays a dual-layer ~30 H
 
 ---
 
-## 6. Workflows & "How-To" Guides
+## 6. MIDI Expression, Controller Setup & Playing Guides
 
-### Dialing an Aether Elf Trip-Hop / Psy-Didge Groove
-1. Load **AETH: Forest Bounce** or **Aether Digiridood** and play sustained `D2` (`MIDI 38`) or `E1–G2` notes with overlapping legato intervals.
-2. On **GROOVE** (**F2**), set **Phrase Pat** to `Aether Digiri` or `Didje Roll 16`, **Wobble Rate** to `1/16`, and nudge **Pocket Offs** to `+15%..+25%` so tongue accents lock behind your drum groove.
-3. Ride **Mod Wheel (CC 1)** or pad **Aftertouch** live to sweep vowels open into bright `I/E` harmonics while adding breath growl.
+### 6.1 MIDI Input Reference
+- **16-Note Mono Legato Stack:** Fresh notes snap immediately to pitch and reset oscillator phases; overlapping notes glide smoothly at **Glide** (`0–200 ms`) with last-note priority on release. Play `C1–G1` on `0 st` presets and `C2–G2` on `–12 st` bass/psy presets.
+- **Velocity (`Vel Expr`):** Drives amplitude dynamics, **Toot** overblow transient pop, **Tongue Snap** pitch-thump & wood-knock click, and the Dingo **Bark** swoop.
+- **Pad Aftertouch (Both Poly `0xA0` & Channel Pressure `0xD0`):** Works out of the box with MPC standalone's default Poly Aftertouch pads as well as MIDI keyboards. Leaning into a pad physically swells **Lip Drive** (`+45%`), **Vowel Peak** resonance (`+28%`), **Wobble Depth** (`+30%`), **Breath Growl** (`+45%`), **Toot** overblow, a balanced `+22%` vowel lift, and `+2.5 dB` presence.
+- **Mod Wheel (`CC 1`):** Opens **Vowel Morph** upward (`+35%`) for one-handed mouth-cavity sweeps.
+- **Sustain Footswitch (`CC 64` Drone Latch):** Pressing a footswitch latches the active drone hands-free so you can release the pads/keys to work Q-Links or encoders; playing new notes while latched glides smoothly to the new root, and releasing the pedal triggers a clean ADSR release.
+- **8-Encoder USB MIDI Controller (e.g., Akai Advance 49 via MPC MIDI Learn):** Map Knobs `1–8` in standard MIDI mode to **Vowel Morph** (`K1`), **Vowel Peak** (`K2`), **Breath Growl** (`K3`), **Lip Drive** (`K4`), **Wobble Depth** (`K5`), **Toot / Overb** (`K6`), **Throat Growl** (`K7`), and **Space Mix** (`K8`), while using the **F5** touchscreen pads & division buttons for instant pattern/rate jumps.
 
-### Pairing `Didje` Into `Mushin` (The Ultimate Psy-Didge Chain)
+### 6.2 How Each Preset Family Is Meant to Be Played
+
+| Bank | Play Style & Register | Expression Technique |
+|---|---|---|
+| **Core (`0–7`)** | General drones & grooves (`C1–G1`) | Hold single low roots; use pad velocity on `Overblow Toot` and press into Aftertouch to snarl. |
+| **`AETH:` (`8–19`)** | Tempo-synced circular grooves | Hold 1–4 bar notes so the PPQ-locked phrase drives rhythm; lean into Aftertouch/Mod Wheel on turnarounds. |
+| **`PSY:` (`20–31`)** | Kick-locked rolling bass (`C2–G2`, `–12 st`) | Hold 1–2 bar notes (`Psy Gallop` ducks beat 1; `Kick-Pocket` clears kick); overlap legato notes on `Goa 303 Tube`. |
+| **`TRAD:` (`32–41`)** | Authentic bushcraft tubes (`C1–G1`) | Dynamic pad velocity pops `Arnhem Yidaki` toots and `Dingo Howl` / `Kookaburra` vocal barks. |
+| **`ROAR:` (`42–51`)** | Throat singing & beast bass | Long holds let `0.5x` Kargyraa & `1.5x` Fifth larynx sidebands lock in; hard hits trigger `Dingo Pack` swoops. |
+| **`POLY:` (`52–61`)** | Cross-rhythms & Euclidean cycles | Hold continuous 2–4 bar notes (or latch with `CC 64` footswitch) so `3:4`, `5:8`, `7:16`, and 16-step cycles resolve. |
+| **`SUB:` (`62–71`)** | Sound-system & DnB bass (`C2–G2`, `–12 st`) | Overlap legato notes on `Reece`, `Neurofunk`, and `Glide Bomb`; finger-drum `Clean 808 Pipe` as one-shots. |
+| **`PLUK:` (`72–79`)** | Percussive tongue-slaps & leads | Fast attack (`2–6 ms`), short decay; finger-drum staccato 16th melodies and rhythmic knocks. |
+| **`ATMO:` (`80–89`)** | Ritual caves & cinematic pads | Slow attack (`60–210 ms`), long Cave/Aether tails; hold multi-bar roots or latch with `CC 64` sustain. |
+| **`FX:` (`90–95`)** | Transitions, risers & creatures | Trigger on 4/8-bar turnarounds; play wide legato interval leaps on `Alien Spaceship` & `Swamp Creature`. |
+
+### 6.3 Pairing `Didje` Into `Mushin` (The Ultimate Psy-Didge Chain)
 Insert **Mushin** on the first FX slot of your **Didje** track:
 - Set **Didje** `Space Type` to `Dry` or `Wood` (`20%`) so `Didje` delivers raw, punchy mono sub + stereo formants.
 - In **Mushin**, engage **M/S** dual filters (keeping Mid sub clean while sweeping Side `ACID` or `VOWL`), add `1/32` **GATE** chops with `+30%` `Gate Offset`, and feed **3:4 X** or **DIFFUSE** delay.
