@@ -107,7 +107,7 @@ bool writeRaw(const std::string& path, int w, int h, const std::vector<uint8_t>&
     return true;
 }
 
-enum class BgLayout { Full4Rows = 0, ScopeBottomRow = 1, PatternGridTop3 = 2 };
+enum class BgLayout { Full4Rows = 0, ScopeBottomRow = 1, PatternGridTop3 = 2, SampleGridTop3 = 3 };
 
 void renderBackdrop(const std::string& outPath, uint32_t seed, float tealWeight, float amberWeight, BgLayout layout)
 {
@@ -149,7 +149,7 @@ void renderBackdrop(const std::string& outPath, uint32_t seed, float tealWeight,
             // Recessed control slots for active knob/fader/switch rows
             for (int row = 0; row < 4; ++row) {
                 if (layout == BgLayout::ScopeBottomRow && row == 3) continue;
-                if (layout == BgLayout::PatternGridTop3 && row < 3) continue;
+                if ((layout == BgLayout::PatternGridTop3 || layout == BgLayout::SampleGridTop3) && row < 3) continue;
                 if (std::fabs((float)y - kRowCy[row]) > 68.0f) continue;
                 for (int col = 0; col < 4; ++col) {
                     if (std::fabs((float)x - kColCx[col]) > 146.0f) continue;
@@ -204,6 +204,33 @@ void renderBackdrop(const std::string& outPath, uint32_t seed, float tealWeight,
                         b = b * (1.0f - 0.78f * inside) + 11.5f * 0.78f * inside;
                         const float edge = std::exp(-d * d * 1.2f);
                         r += edge * 4.0f; g += edge * 24.0f; b += edge * 22.0f;
+                    }
+                }
+            }
+
+            if (layout == BgLayout::SampleGridTop3) {
+                // 1. Recessed housing tray behind OFF bar + 4x4 Sample Slot Matrix (y = 24..351)
+                if (y >= 22 && y <= 353) {
+                    const float d = sdRoundBox((float)x, (float)y, 640.0f, 187.5f, 621.0f, 163.5f, 11.0f);
+                    if (d < 2.0f) {
+                        const float inside = smoothstep(1.5f, -2.5f, d);
+                        r = r * (1.0f - 0.56f * inside) + 6.5f * 0.56f * inside;
+                        g = g * (1.0f - 0.56f * inside) + 9.2f * 0.56f * inside;
+                        b = b * (1.0f - 0.56f * inside) + 13.5f * 0.56f * inside;
+                        const float edge = std::exp(-d * d * 1.2f);
+                        r += edge * 4.0f; g += edge * 18.0f; b += edge * 20.0f;
+                    }
+                }
+                // 2. Recessed tray behind Route / Mode / Pitch Direct-Tap Strip (y = 359..462, safely above Q-Link rect y=487)
+                if (y >= 357 && y <= 465) {
+                    const float d = sdRoundBox((float)x, (float)y, 640.0f, 410.5f, 621.0f, 51.5f, 9.5f);
+                    if (d < 2.0f) {
+                        const float inside = smoothstep(1.5f, -2.0f, d);
+                        r = r * (1.0f - 0.64f * inside) + 6.8f * 0.64f * inside;
+                        g = g * (1.0f - 0.64f * inside) + 9.8f * 0.64f * inside;
+                        b = b * (1.0f - 0.64f * inside) + 14.2f * 0.64f * inside;
+                        const float edge = std::exp(-d * d * 1.3f);
+                        r += edge * 5.0f; g += edge * 18.0f; b += edge * 18.0f;
                     }
                 }
             }
@@ -1254,6 +1281,205 @@ void renderPatternVowelStrip(const std::string& outPath)
     writeRaw(outPath, W, H, img);
 }
 
+// ---------------------------------------------------------------------------
+// v1.4 OPx4-Style Sample Layer Touch Art (100% baked SDF typography)
+// ---------------------------------------------------------------------------
+void renderSampleOffButton(const std::string& outPath, bool lit)
+{
+    constexpr int W = 114, H = 314;
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+    for (int y = 0; y < H; ++y) {
+        const float ny = (float)y / (float)(H - 1);
+        for (int x = 0; x < W; ++x) {
+            const float d = sdRoundBox((float)x, (float)y, 0.5f * (W - 1), 0.5f * (H - 1), 0.5f * W - 1.5f, 0.5f * H - 1.5f, 9.0f);
+            if (d > 1.2f) continue;
+            const float alpha = smoothstep(1.2f, -0.6f, d);
+            float r, g, b;
+            if (!lit) {
+                r = 16.0f - 3.0f * ny;
+                g = 20.0f - 4.0f * ny;
+                b = 27.0f - 5.0f * ny;
+                const float rim = std::exp(-d * d * 1.1f);
+                r += rim * 18.0f; g += rim * 28.0f; b += rim * 34.0f;
+            } else {
+                r = 38.0f + 14.0f * (1.0f - ny);
+                g = 24.0f + 8.0f * (1.0f - ny);
+                b = 20.0f + 4.0f * (1.0f - ny);
+                const float rim = std::exp(-d * d * 0.9f);
+                r += rim * 225.0f; g += rim * 145.0f; b += rim * 55.0f;
+            }
+            const float dMain = sdTextLine("OFF", (float)x, (float)y, 0.5f * W, 128.0f, 22.0f, true, 3.0f);
+            const float covMain = smoothstep(1.9f, 0.8f, dMain);
+            if (covMain > 0.005f) {
+                const float tr = lit ? 255.0f : 190.0f;
+                const float tg = lit ? 218.0f : 206.0f;
+                const float tb = lit ? 160.0f : 216.0f;
+                r = r * (1.0f - covMain) + tr * covMain;
+                g = g * (1.0f - covMain) + tg * covMain;
+                b = b * (1.0f - covMain) + tb * covMain;
+            }
+            const float dSub = sdTextLine("BYPASS", (float)x, (float)y, 0.5f * W, 162.0f, 9.5f, true, 2.8f);
+            const float covSub = smoothstep(1.4f, 0.4f, dSub);
+            if (covSub > 0.005f) {
+                const float sr = lit ? 220.0f : 115.0f;
+                const float sg = lit ? 165.0f : 145.0f;
+                const float sb = lit ? 110.0f : 160.0f;
+                r = r * (1.0f - covSub) + sr * covSub;
+                g = g * (1.0f - covSub) + sg * covSub;
+                b = b * (1.0f - covSub) + sb * covSub;
+            }
+            const float dither = bayer4x4(x, y);
+            const size_t idx = ((size_t)y * W + (size_t)x) * 4u;
+            img[idx + 0] = (uint8_t)clampf(r + dither, 0.0f, 255.0f);
+            img[idx + 1] = (uint8_t)clampf(g + dither, 0.0f, 255.0f);
+            img[idx + 2] = (uint8_t)clampf(b + dither, 0.0f, 255.0f);
+            img[idx + 3] = (uint8_t)clampf(alpha * 255.0f, 0.0f, 255.0f);
+        }
+    }
+    writeRaw(outPath, W, H, img);
+}
+
+void renderSampleSlotTile(const std::string& outPath, int slot1Based, bool lit)
+{
+    static const char* kSlotTitles[16] = {
+        "BREATH CHANT", "TRIBAL SYL",  "THROAT OVERT", "WIND WHISPER",
+        "WOOD CLAVES",  "SHAMAN PULSE","SUB GROWL",    "AETHER CHOIR",
+        "USER WAV",     "USER WAV",    "USER WAV",     "USER WAV",
+        "USER WAV",     "USER WAV",    "USER WAV",     "USER WAV"
+    };
+    constexpr int W = 266, H = 74;
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+    char badge[24];
+    std::snprintf(badge, sizeof(badge), "SLOT %02d", slot1Based);
+    const char* title = kSlotTitles[(slot1Based - 1) & 15];
+    const bool isFactory = (slot1Based <= 8);
+
+    for (int y = 0; y < H; ++y) {
+        const float ny = (float)y / (float)(H - 1);
+        for (int x = 0; x < W; ++x) {
+            const float nx = (float)x / (float)(W - 1);
+            const float d = sdRoundBox((float)x, (float)y, 0.5f * (W - 1), 0.5f * (H - 1), 0.5f * W - 1.5f, 0.5f * H - 1.5f, 8.0f);
+            if (d > 1.2f) continue;
+            const float alpha = smoothstep(1.2f, -0.6f, d);
+            float r, g, b;
+            if (!lit) {
+                r = (isFactory ? 15.5f : 13.0f) - 3.5f * ny;
+                g = (isFactory ? 21.5f : 17.5f) - 4.5f * ny;
+                b = (isFactory ? 29.0f : 24.0f) - 5.5f * ny;
+                if (y >= 2 && y <= 4 && x >= 12 && x <= W - 13) {
+                    r += 6.0f; g += 10.0f; b += 13.0f;
+                }
+                const float rim = std::exp(-d * d * 1.1f);
+                r += rim * 14.0f; g += rim * (isFactory ? 34.0f : 24.0f); b += rim * (isFactory ? 38.0f : 28.0f);
+            } else {
+                const float glow = std::exp(-2.2f * ((nx - 0.5f) * (nx - 0.5f) + (ny - 0.4f) * (ny - 0.4f)));
+                r = 12.0f + 10.0f * glow;
+                g = 44.0f + 36.0f * glow - 8.0f * ny;
+                b = 48.0f + 34.0f * glow - 6.0f * ny;
+                const float rim = std::exp(-d * d * 0.9f);
+                r += rim * 12.0f; g += rim * 220.0f; b += rim * 195.0f;
+                if (y >= 3 && y <= 5 && x >= 14 && x <= W - 15) {
+                    r = std::min(255.0f, r + 20.0f);
+                    g = std::min(255.0f, g + 185.0f);
+                    b = std::min(255.0f, b + 165.0f);
+                }
+            }
+
+            if (x >= 12 && x <= W - 12 && y >= 8 && y <= 66) {
+                if (y <= 28) {
+                    const float dBadge = sdTextLine(badge, (float)x, (float)y, 16.0f, 12.0f, 9.5f, false, 3.0f);
+                    const float cov = smoothstep(1.35f, 0.38f, dBadge);
+                    if (cov > 0.005f) {
+                        const float br = lit ? 145.0f : (isFactory ? 115.0f : 92.0f);
+                        const float bg = lit ? 225.0f : (isFactory ? 175.0f : 128.0f);
+                        const float bb = lit ? 228.0f : (isFactory ? 185.0f : 140.0f);
+                        r = r * (1.0f - cov) + br * cov;
+                        g = g * (1.0f - cov) + bg * cov;
+                        b = b * (1.0f - cov) + bb * cov;
+                    }
+                }
+                if (y >= 28) {
+                    const float dTitle = sdTextLine(title, (float)x, (float)y, 16.0f, 35.0f, 14.5f, false, 2.7f);
+                    const float cov = smoothstep(1.80f, 0.72f, dTitle);
+                    if (cov > 0.005f) {
+                        const float tr = lit ? 248.0f : (isFactory ? 208.0f : 145.0f);
+                        const float tg = lit ? 255.0f : (isFactory ? 222.0f : 162.0f);
+                        const float tb = lit ? 255.0f : (isFactory ? 230.0f : 172.0f);
+                        r = r * (1.0f - cov) + tr * cov;
+                        g = g * (1.0f - cov) + tg * cov;
+                        b = b * (1.0f - cov) + tb * cov;
+                    }
+                }
+            }
+
+            const float dither = bayer4x4(x, y);
+            const size_t idx = ((size_t)y * W + (size_t)x) * 4u;
+            img[idx + 0] = (uint8_t)clampf(r + dither, 0.0f, 255.0f);
+            img[idx + 1] = (uint8_t)clampf(g + dither, 0.0f, 255.0f);
+            img[idx + 2] = (uint8_t)clampf(b + dither, 0.0f, 255.0f);
+            img[idx + 3] = (uint8_t)clampf(alpha * 255.0f, 0.0f, 255.0f);
+        }
+    }
+    writeRaw(outPath, W, H, img);
+}
+
+void renderSampleOptionButton(const std::string& outPath, int W, int H, const char* label, int accentKind, bool lit)
+{
+    // accentKind: 0 = cyan, 1 = amber, 2 = ice
+    std::vector<uint8_t> img((size_t)(W * H * 4), 0);
+    const float ar = (accentKind == 1) ? 245.0f : ((accentKind == 2) ? 135.0f : 18.0f);
+    const float ag = (accentKind == 1) ? 172.0f : ((accentKind == 2) ? 215.0f : 228.0f);
+    const float ab = (accentKind == 1) ?  62.0f : ((accentKind == 2) ? 255.0f : 200.0f);
+
+    for (int y = 0; y < H; ++y) {
+        const float ny = (float)y / (float)(H - 1);
+        for (int x = 0; x < W; ++x) {
+            const float d = sdRoundBox((float)x, (float)y, 0.5f * (W - 1), 0.5f * (H - 1), 0.5f * W - 1.5f, 0.5f * H - 1.5f, 8.0f);
+            if (d > 1.2f) continue;
+            const float alpha = smoothstep(1.2f, -0.6f, d);
+            float r, g, b;
+            if (!lit) {
+                r = 15.0f - 3.5f * ny;
+                g = 21.0f - 4.5f * ny;
+                b = 28.0f - 5.5f * ny;
+                const float rim = std::exp(-d * d * 1.1f);
+                r += rim * (ar * 0.16f); g += rim * (ag * 0.16f); b += rim * (ab * 0.16f);
+            } else {
+                r = 12.0f + ar * 0.22f * (1.0f - 0.25f * ny);
+                g = 18.0f + ag * 0.25f * (1.0f - 0.25f * ny);
+                b = 22.0f + ab * 0.25f * (1.0f - 0.25f * ny);
+                const float rim = std::exp(-d * d * 0.9f);
+                r += rim * ar * 0.92f; g += rim * ag * 0.92f; b += rim * ab * 0.92f;
+                if (y >= 3 && y <= 5 && x >= 14 && x <= W - 15) {
+                    r = std::min(255.0f, r + ar * 0.72f);
+                    g = std::min(255.0f, g + ag * 0.72f);
+                    b = std::min(255.0f, b + ab * 0.72f);
+                }
+            }
+
+            const float capH = 15.5f;
+            const float dTxt = sdTextLine(label, (float)x, (float)y, 0.5f * W, 0.5f * (H - capH), capH, true, 2.7f);
+            const float cov = smoothstep(1.85f, 0.75f, dTxt);
+            if (cov > 0.005f) {
+                const float tr = lit ? 248.0f : 198.0f;
+                const float tg = lit ? 254.0f : 214.0f;
+                const float tb = lit ? 255.0f : 224.0f;
+                r = r * (1.0f - cov) + tr * cov;
+                g = g * (1.0f - cov) + tg * cov;
+                b = b * (1.0f - cov) + tb * cov;
+            }
+
+            const float dither = bayer4x4(x, y);
+            const size_t idx = ((size_t)y * W + (size_t)x) * 4u;
+            img[idx + 0] = (uint8_t)clampf(r + dither, 0.0f, 255.0f);
+            img[idx + 1] = (uint8_t)clampf(g + dither, 0.0f, 255.0f);
+            img[idx + 2] = (uint8_t)clampf(b + dither, 0.0f, 255.0f);
+            img[idx + 3] = (uint8_t)clampf(alpha * 255.0f, 0.0f, 255.0f);
+        }
+    }
+    writeRaw(outPath, W, H, img);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -1267,6 +1493,7 @@ int main(int argc, char** argv)
     renderBackdrop(dir + "/bg_groove.rgba",   0xD1D3E02u, 1.05f, 0.80f, BgLayout::ScopeBottomRow);
     renderBackdrop(dir + "/bg_bore.rgba",     0xD1D3E03u, 0.70f, 1.10f, BgLayout::Full4Rows);
     renderBackdrop(dir + "/bg_space.rgba",    0xD1D3E04u, 1.15f, 0.45f, BgLayout::ScopeBottomRow);
+    renderBackdrop(dir + "/bg_sample.rgba",   0xD1D3E06u, 0.95f, 0.85f, BgLayout::SampleGridTop3);
     renderBackdrop(dir + "/bg_patterns.rgba", 0xD1D3E05u, 1.10f, 0.75f, BgLayout::PatternGridTop3);
 
     char nameBuf[64];
@@ -1298,5 +1525,29 @@ int main(int argc, char** argv)
     renderVowelStrip(dir + "/viz_vowel_strip.rgba");
     renderPatternStepStrip(dir + "/viz_step_strip.rgba");
     renderPatternVowelStrip(dir + "/viz_pat_vowel_strip.rgba");
+
+    // v1.4 Sample Layer art
+    renderSampleOffButton(dir + "/smp_slot_00_off.rgba", false);
+    renderSampleOffButton(dir + "/smp_slot_00_on.rgba", true);
+    for (int s = 1; s <= 16; ++s) {
+        std::snprintf(nameBuf, sizeof(nameBuf), "/smp_slot_%02d_off.rgba", s);
+        renderSampleSlotTile(dir + nameBuf, s, false);
+        std::snprintf(nameBuf, sizeof(nameBuf), "/smp_slot_%02d_on.rgba", s);
+        renderSampleSlotTile(dir + nameBuf, s, true);
+    }
+    renderSampleOptionButton(dir + "/smp_route_0_off.rgba", 178, 72, "EXCITER",   0, false);
+    renderSampleOptionButton(dir + "/smp_route_0_on.rgba",  178, 72, "EXCITER",   0, true);
+    renderSampleOptionButton(dir + "/smp_route_1_off.rgba", 178, 72, "LAYER",     1, false);
+    renderSampleOptionButton(dir + "/smp_route_1_on.rgba",  178, 72, "LAYER",     1, true);
+    renderSampleOptionButton(dir + "/smp_mode_0_off.rgba",  148, 72, "ONE-SHOT",  0, false);
+    renderSampleOptionButton(dir + "/smp_mode_0_on.rgba",   148, 72, "ONE-SHOT",  0, true);
+    renderSampleOptionButton(dir + "/smp_mode_1_off.rgba",  148, 72, "LOOP",      2, false);
+    renderSampleOptionButton(dir + "/smp_mode_1_on.rgba",   148, 72, "LOOP",      2, true);
+    renderSampleOptionButton(dir + "/smp_mode_2_off.rgba",  148, 72, "STEP-TRIG", 1, false);
+    renderSampleOptionButton(dir + "/smp_mode_2_on.rgba",   148, 72, "STEP-TRIG", 1, true);
+    renderSampleOptionButton(dir + "/smp_pitch_0_off.rgba", 174, 72, "FIXED",     0, false);
+    renderSampleOptionButton(dir + "/smp_pitch_0_on.rgba",  174, 72, "FIXED",     0, true);
+    renderSampleOptionButton(dir + "/smp_pitch_1_off.rgba", 174, 72, "TRACK",     1, false);
+    renderSampleOptionButton(dir + "/smp_pitch_1_on.rgba",  174, 72, "TRACK",     1, true);
     return 0;
 }

@@ -178,7 +178,7 @@ def render_procedural_art():
     print("  [art] rendering 5 FBM backdrops, 96 pattern pads, 18 division buttons, 32 icon switches & 4 scope strips ...")
     subprocess.run([gen_bin, RAW_DIR], check=True)
 
-    backdrops = ["bg_perform", "bg_groove", "bg_bore", "bg_space", "bg_patterns"]
+    backdrops = ["bg_perform", "bg_groove", "bg_bore", "bg_space", "bg_sample", "bg_patterns"]
     for name in backdrops:
         png_asset = os.path.join(ASSETS_DIR, name + ".png")
         rgba_file_to_png(os.path.join(RAW_DIR, name + ".rgba"), png_asset)
@@ -214,6 +214,23 @@ def render_procedural_art():
             os.path.join(RAW_DIR, strip + ".rgba"),
             os.path.join(SKINS_DIR, strip + ".png"),
         )
+
+    for s in range(17):
+        for state in ("off", "on"):
+            stem = f"smp_slot_{s:02d}_{state}"
+            rgba_file_to_png(
+                os.path.join(RAW_DIR, stem + ".rgba"),
+                os.path.join(SKINS_DIR, stem + ".png"),
+            )
+
+    for grp, count in (("route", 2), ("mode", 3), ("pitch", 2)):
+        for idx in range(count):
+            for state in ("off", "on"):
+                stem = f"smp_{grp}_{idx}_{state}"
+                rgba_file_to_png(
+                    os.path.join(RAW_DIR, stem + ".rgba"),
+                    os.path.join(SKINS_DIR, stem + ".png"),
+                )
 
 
 def to_obj(v):
@@ -473,7 +490,7 @@ def build_skin():
         "PERFORM":  ("DIDJE  //  AETHER PERFORMANCE RIG",   "F1  LIVE VOWELS, PHRASE, BORE & SUB"),
         "GROOVE":   ("DIDJE  //  CIRCULAR BREATHING LAB",   "F2  PHRASING, TONGUE SNAP & SNIFF"),
         "BORE+VOX": ("DIDJE  //  WAVEGUIDE BORE & THROAT",  "F3  TUBE GEOMETRY, KARGYRAA, TOOT & POCKET"),
-        "SPACE":    ("DIDJE  //  ACOUSTIC CANYON & ADSR",   "F4  WOOD / CAVE / AETHER & CONTOUR"),
+        "SPACE":    ("DIDJE  //  ACOUSTIC CANYON & ADSR",   "PRESS F4 FOR SAMPLE LAYER  ·  WOOD / CAVE / AETHER"),
     }
 
     fn_key_map = {
@@ -481,6 +498,7 @@ def build_skin():
         "GROOVE":   (1, 0),
         "BORE+VOX": (2, 0),
         "SPACE":    (3, 0),
+        "SAMPLE":   (3, 1),
         "PAT TRAD": (4, 0),
         "PAT CLUB": (4, 1),
         "PAT POLY": (4, 2),
@@ -493,6 +511,10 @@ def build_skin():
     wobble_rate_idx = params_by_name["Wobble Rate"]
     viz_step_idx = params_by_name["Viz Step"]
     viz_vowel_idx = params_by_name["Viz Vowel"]
+    sample_slot_idx = params_by_name["Sample Slot"]
+    sample_route_idx = params_by_name["Sample Route"]
+    sample_mode_idx = params_by_name["Sample Mode"]
+    sample_pitch_idx = params_by_name["Sample Pitch"]
 
     for tab in tabs:
         tname = str(obj_get(tab, "tabName") or "")
@@ -544,6 +566,71 @@ def build_skin():
                 comps.append(make_static_label(
                     f"vow_{tname}_{v_lbl}", v_lbl, vx, 472, 20, 18, 13,
                     "ffd4a55a", "horizontallyCentred verticallyCentred", "Bold"
+                ))
+
+        elif tname == "SAMPLE":
+            comps.append(make_static_label(
+                "hdr_l_sample", "DIDJE  //  OPx4 SAMPLE LAYER  ·  16 WAV SLOTS",
+                24, 5, 640, 22, 15, "ff00e5c8", "left", "Bold"
+            ))
+            comps.append(make_static_label(
+                "hdr_r_sample", "PRESS F4 FOR SPACE  ·  DROP WAVS IN Content/Samples/",
+                660, 6, 596, 20, 12.5, "ff7c929c", "right", "Regular"
+            ))
+
+            # Left full-height OFF / BYPASS bar (buttonId = 0 of 17)
+            comps.append(make_group_button(
+                "smp_slot_btn_00",
+                "smp_slot_00_on.png",
+                "smp_slot_00_off.png",
+                0, 17, sample_slot_idx,
+                29, 30, 114, 314
+            ))
+
+            # 4x4 Direct-Tap Sample Slot Matrix (Slot 1..16, each 266 x 74 px, zero Label overlap)
+            for s_idx in range(1, 17):
+                col = (s_idx - 1) % 4
+                row = (s_idx - 1) // 4
+                sx = 155 + col * 276
+                sy = 30 + row * 80
+                comps.append(make_group_button(
+                    f"smp_slot_btn_{s_idx:02d}",
+                    f"smp_slot_{s_idx:02d}_on.png",
+                    f"smp_slot_{s_idx:02d}_off.png",
+                    s_idx, 17, sample_slot_idx,
+                    sx, sy, 266, 74
+                ))
+
+            # Direct-Tap Route / Playback Mode / Pitch Track Strip (y = 382..454, height 72 px >= 68 px)
+            comps.append(make_static_label("smp_lbl_route", "SIGNAL ROUTE", 32, 362, 320, 16, 11.5, "ff82a8b2", "left", "Bold"))
+            comps.append(make_static_label("smp_lbl_mode",  "PLAYBACK MODE", 418, 362, 380, 16, 11.5, "ff82a8b2", "left", "Bold"))
+            comps.append(make_static_label("smp_lbl_pitch", "PITCH TRACKING", 898, 362, 320, 16, 11.5, "ff82a8b2", "left", "Bold"))
+
+            for r_i, rx in enumerate((29, 213)):
+                comps.append(make_group_button(
+                    f"smp_route_btn_{r_i}",
+                    f"smp_route_{r_i}_on.png",
+                    f"smp_route_{r_i}_off.png",
+                    r_i, 2, sample_route_idx,
+                    rx, 382, 178, 72
+                ))
+
+            for m_i, mx in enumerate((415, 569, 723)):
+                comps.append(make_group_button(
+                    f"smp_mode_btn_{m_i}",
+                    f"smp_mode_{m_i}_on.png",
+                    f"smp_mode_{m_i}_off.png",
+                    m_i, 3, sample_mode_idx,
+                    mx, 382, 148, 72
+                ))
+
+            for p_i, px in enumerate((895, 1075)):
+                comps.append(make_group_button(
+                    f"smp_pitch_btn_{p_i}",
+                    f"smp_pitch_{p_i}_on.png",
+                    f"smp_pitch_{p_i}_off.png",
+                    p_i, 2, sample_pitch_idx,
+                    px, 382, 174, 72
                 ))
 
         elif tname in PATTERN_SUBPAGES:
@@ -654,6 +741,30 @@ def build_skin():
                 if qmap.get(key_name, -1) == -1:
                     qmap[key_name] = bottom_live[q_i]
 
+    # Entry 4 is SAMPLE -> Tab 4, SubTab 2 (paired with SPACE on F4)
+    sample_upper_live = {
+        "Q-Link 5":  params_by_name["Sample Route"],
+        "Q-Link 6":  params_by_name["Sample Mode"],
+        "Q-Link 7":  params_by_name["Sample Pitch"],
+        "Q-Link 8":  params_by_name["Vowel Morph"],
+        "Q-Link 9":  params_by_name["Vowel Peak"],
+        "Q-Link 10": params_by_name["Wobble Depth"],
+        "Q-Link 11": params_by_name["Tongue Snap"],
+        "Q-Link 12": params_by_name["Space Mix"],
+        "Q-Link 13": params_by_name["Phrase Pat"],
+        "Q-Link 14": params_by_name["Wobble Rate"],
+        "Q-Link 15": params_by_name["Lip Drive"],
+        "Q-Link 16": params_by_name["Sub Weight"],
+    }
+    if len(screen_entries) > 4:
+        smp_entry = screen_entries[4]
+        smp_entry["Tab"] = 4
+        smp_entry["SubTab"] = 2
+        smp_qmap = smp_entry.get("Q-Links", {})
+        for k_str, p_id in sample_upper_live.items():
+            if smp_qmap.get(k_str, -1) == -1:
+                smp_qmap[k_str] = p_id
+
     pat_upper_live = {
         "Q-Link 13": params_by_name["Wobble Rate"],
         "Q-Link 14": params_by_name["Phrase Pat"],
@@ -669,7 +780,7 @@ def build_skin():
         "Q-Link 8":  params_by_name["Out Gain"],
     }
     for sub_i in range(4):
-        entry_idx = 4 + sub_i
+        entry_idx = 5 + sub_i
         if entry_idx < len(screen_entries):
             entry = screen_entries[entry_idx]
             entry["Tab"] = 5
@@ -683,7 +794,7 @@ def build_skin():
         json.dump(qdata, f, indent=4)
         f.write("\n")
 
-    print("  [skin] Didje v1.3 8-tab skin (4 pattern sub-pages, 48 pads, 9 division buttons & live 16-step playhead) written to plugins/Didje/skins/")
+    print("  [skin] Didje v1.4 9-tab skin (SAMPLE sub-page on F4 + 4 pattern sub-pages on F5) written to plugins/Didje/skins/")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 ﻿# Didje - User Guide
 
 **Aether Edition Physical-Modeling & Circular-Breathing Didgeridoo Synthesizer**  
-**Manual Version 1.3** · **PhilippeBack**
+**Manual Version 1.4** · **PhilippeBack**
 
 ---
 
@@ -75,7 +75,7 @@
 | **F1** | **PERFORM** | Complete 16-control live performance surface covering vowels, phrase groove, bore, sub, throat, space, and output. |
 | **F2** | **GROOVE** | Deep circular-breathing phrasing lab (**Phrase Pat**, **Pocket Offs**, **Tongue Snap**, **Sniff Chuff**, **Wood Drift**) + live **Aether Bore & Formant** display. |
 | **F3** | **BORE+VOX** | Tube acoustics (**Bore Model**), throat vocalization (**Throat Tune**, **Throat Growl**), overblow harmonics (**Toot Harm**), and **Pocket Offs** utility. |
-| **F4** | **SPACE** | Acoustic space (**Space Type**, **Space Size**, **Space Mix**), 4-fader **Attack / Decay / Sustain / Release** envelope, pitch glide, and live display. |
+| **F4** | **SPACE / SAMPLE** | **SubTab 1 (`SPACE`):** Acoustic space, 4-fader ADSR envelope, glide, and live display. **SubTab 2 (`SAMPLE`):** OPx4-style 16-slot WAV Sample Layer (`OFF` bar + `4 × 4` slot matrix, `EXCITER/LAYER`, `ONE-SHOT/LOOP/STEP-TRIG`, `FIXED/TRACK`, plus **Sample Slot / Sample Mix / Sample Tune / Out Gain** Q-Links). |
 | **F5** | **PAT TRAD / CLUB / POLY / VOW** | **48-Pattern Direct Phrase Launcher** (`4` sub-pages cycled with **F5**, `12` instant-touch tiles per bank), **9 Direct-Tap Division Buttons** (`1/2..1/16D`), **Live 16-Step Playhead & Formant Cursor**, and bottom **Vowel Morph / Vowel Peak / Wobble Depth / Tongue Snap** Q-Links. |
 
 ### 4.2 Hardware Q-Link Mapping Matrix (`"qlinkGroups": "rows"`)
@@ -198,6 +198,19 @@ On **GROOVE** (**F2**) and **SPACE** (**F4**), Row 4 displays a dual-layer ~30 H
 | **Vel Expr** | `vel_sens` (`27`) | `0–100%` (`55%`) | Scales pad velocity influence over **Toot**, **Tongue Snap**, **Bark**, and output dynamics. |
 | **Attack / Decay / Sustain / Release** | `10, 28, 29, 11` | `2–250 ms` / `20–1500 ms` / `0–100%` / `20–450 ms` | Full amplitude ADSR (`Sustain = 100%` for infinite circular drones; `Sustain = 0–30%` for percussive plucks & wood `808` hits). |
 | **Out Gain** | `out_gain` (`0`) | `–24.0 to +6.0 dB` (`–3.0 dB`) | Final output trim feeding the stereo-linked `2 ms` lookahead `–0.5 dBFS` safety limiter. |
+
+### 5.5 OPx4-Style Sample Layer (`F4` SubTab 2 — `SAMPLE`)
+
+Drop up to `16` WAV files (PCM 8/16/24/32-bit or IEEE 32-bit float, mono or stereo, any sample rate) into *`VST2 Plugins/PhilippeBack - VST - Didje/Content/Samples/`* on your MPC drive. Files are sorted alphabetically (`01_`..`16_` prefixes recommended), downmixed to mono, and peak-normalized to `-1.0 dBFS` on load (capped at `15 s @ 48 kHz` per slot and `32 MB` total RAM). Eight curated starter WAVs (`01_Breath_Chant.wav` .. `08_Aether_Choir.wav`) are included out of the box.
+
+| Parameter | ID / Index | Range & Default | Description |
+|---|---|---|---|
+| **Sample Slot** | `sample_slot` (`33`) | `Off`, `Slot 1` .. `Slot 16` (`Off`) | Selects the active WAV slot from *`Content/Samples/`* (`Off` bypasses the engine with zero CPU overhead). |
+| **Sample Mix** | `sample_mix` (`34`) | `0–100%` (`0%`) | Blends the sample into the selected route (`15 ms` smoothed). |
+| **Sample Route** | `sample_route` (`35`) | `Exciter`, `Layer` (`Exciter`) | **Exciter** crossfades the sample into the lip-reed before the conical waveguide bore (turning speech/textures into pitched wood resonances); **Layer** injects the sample post-bore via a `60 Hz` high-pass filter into the stereo A–E–I–O–U formants, rhythm gate, and **AetherSpace** while keeping the mono sub clean. |
+| **Sample Mode** | `sample_mode` (`36`) | `One-Shot`, `Loop`, `Step-Trig` (`One-Shot`) | **One-Shot** plays once per fresh note-on; **Loop** wraps continuously while a note is held; **Step-Trig** re-triggers from the start on every accented step (`>= 65%`) of the active circular-breathing phrase with a `2.5 ms` anti-click ramp. |
+| **Sample Pitch** | `sample_pitch` (`37`) | `Fixed`, `Track` (`Fixed`) | **Fixed** preserves natural speech/formant speed across all notes; **Track** pitches playback chromatically relative to `C2` (MIDI `36`). |
+| **Sample Tune** | `sample_tune` (`38`) | `–24.0 to +24.0 st` (`0.0 st`) | Fine/coarse semitone transposition of the sample playback rate. |
 
 ---
 

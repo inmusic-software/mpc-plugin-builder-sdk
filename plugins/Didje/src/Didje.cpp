@@ -2,9 +2,12 @@
 //
 // SPDX-License-Identifier: MIT
 //
-// Signal flow (v1.3.0 — Aether Edition):
+// Signal flow (v1.4.0 — Aether Edition + OPx4-Style Sample Layer):
 //   MIDI (16-Note Mono Legato Stack + Velocity + Pitch Bend + Mod Wheel + Poly/Channel Aftertouch + CC64 Sustain Latch)
-//     -> 48-Pattern Circular-Breathing Phrase Engine (PPQ-locked + 70 ms Division Debounce + Pocket Offset + Tongue Snap + Sniff Chuff)
+//     -> 48-Pattern Circular-Breathing Phrase Engine (PPQ-locked + 45 ms Division Debounce + Pocket Offset + Tongue Snap + Sniff Chuff)
+//     -> OPx4-Style Sample Layer (up to 16 mono peak-normalized WAV slots from Content/Samples/, One-Shot / Loop / Step-Trig, Fixed / Track):
+//          * Route = Exciter: blends into Lip-Reed before waveshaper to excite the tuned conical waveguide bore
+//          * Route = Layer: 60 Hz HPF into stereo A-E-I-O-U formants, rhythm gate & AetherSpace (preserving mono sub)
 //     -> Lip-Reed & Throat Exciter:
 //          * Narrow Asymmetric PolyBLEP Pulse (PW 6-14%) + 15% Saw + Wood DriftLFO
 //          * Vocal-Cord Throat Oscillator (Sub 0.5x Kargyraa / Unison / Fifth 1.5x / Dingo Bark swoop)
@@ -33,12 +36,19 @@
 #include "dsp/smoother.h"
 #include "dsp/svf.h"
 #include "dsp/tempo.h"
+#include "dsp/wav.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
+
+#if !defined(_WIN32)
+  #include <dirent.h>
+#endif
 
 namespace {
 
@@ -576,6 +586,13 @@ public:
         kVizVowel,
         // v1.3 Pattern Playhead Telemetry (appended at 32)
         kVizStep,
+        // v1.4 OPx4-Style Sample Layer (appended at 33..38)
+        kSampleSlot,
+        kSampleMix,
+        kSampleRoute,
+        kSampleMode,
+        kSamplePitch,
+        kSampleTune,
         kNumParams
     };
 
@@ -585,7 +602,7 @@ public:
         i.name = "Didje";
         i.vendor = "PhilippeBack";
         i.uniqueId = MPC_FOURCC('D', 'd', 'j', '1');
-        i.version = 1300;
+        i.version = 1400;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -662,6 +679,20 @@ public:
         vs.automatable = false;
         addParam(vs);
 
+        // 33..38: OPx4-Style Sample Layer (v1.4.0)
+        addParam(choiceParam("sample_slot", "Sample Slot", {
+            "Off",
+            "Slot 1", "Slot 2", "Slot 3", "Slot 4",
+            "Slot 5", "Slot 6", "Slot 7", "Slot 8",
+            "Slot 9", "Slot 10", "Slot 11", "Slot 12",
+            "Slot 13", "Slot 14", "Slot 15", "Slot 16"
+        }, 0));
+        addParam(floatParam("sample_mix", "Sample Mix", 0.0f, 100.0f, 0.0f, "%", 0));
+        addParam(choiceParam("sample_route", "Sample Route", {"Exciter", "Layer"}, 0));
+        addParam(choiceParam("sample_mode", "Sample Mode", {"One-Shot", "Loop", "Step-Trig"}, 0));
+        addParam(choiceParam("sample_pitch", "Sample Pitch", {"Fixed", "Track"}, 0));
+        addParam(floatParam("sample_tune", "Sample Tune", -24.0f, 24.0f, 0.0f, "st", 1));
+
         if (numParams() != kNumParams) mpc::log("Didje: parameter count mismatch");
 
         addBuiltInPrograms();
@@ -702,6 +733,8 @@ public:
         wobbleSlew_.setCutoff(40.0f, sr_);
         boreDcBlocker_.setCutoff(20.0f, sr_);
         excDcBlocker_.prepare(sr_, 20.0f);
+        sampleHp_.setCutoff(60.0f, sr_);
+        smpFadeInc_ = 1.0f / std::max(1.0f, (float)(0.0025 * sr_));
 
         formantsL_.prepare(sr_);
         formantsR_.prepare(sr_);
@@ -728,8 +761,13 @@ public:
         throatSmoother_.setTime(20.0f, sr_);
         subSmoother_.setTime(20.0f, sr_);
         spaceMixSmoother_.setTime(25.0f, sr_);
+        sampleMixSmoother_.setTime(15.0f, sr_);
         polyAtSmoother_.setTime(55.0f, sr_);
         controllers_.prepare(sr_, 15.0f);
+
+        if (!samplesLoaded_) {
+            loadSampleBank();
+        }
 
         reset();
     }
@@ -776,6 +814,7 @@ public:
         wobbleSlew_.reset();
         boreDcBlocker_.reset();
         excDcBlocker_.reset();
+        sampleHp_.reset();
         formantsL_.reset();
         formantsR_.reset();
         space_.reset();
@@ -811,7 +850,14 @@ public:
         throatSmoother_.snap(get(kThroatGrowl) * 0.01f);
         subSmoother_.snap(get(kSubWeight) * 0.01f);
         spaceMixSmoother_.snap(get(kSpaceMix) * 0.01f);
+        sampleMixSmoother_.snap(get(kSampleMix) * 0.01f);
         polyAtSmoother_.snap(0.0f);
+
+        smpPlayPos_ = 0.0;
+        smpRateInc_ = 1.0;
+        smpPlaying_ = false;
+        smpFadeEnv_ = 1.0f;
+        lastSmpSlot_ = mpc::clamp(getInt(kSampleSlot), 0, kMaxSampleSlots);
 
         blocksSinceReset_ = 0;
         samplesSinceNotify_ = 0;
@@ -836,6 +882,20 @@ public:
         throatSmoother_.setTarget(get(kThroatGrowl) * 0.01f);
         subSmoother_.setTarget(get(kSubWeight) * 0.01f);
         spaceMixSmoother_.setTarget(get(kSpaceMix) * 0.01f);
+        sampleMixSmoother_.setTarget(get(kSampleMix) * 0.01f);
+
+        const int smpSlot = mpc::clamp(getInt(kSampleSlot), 0, kMaxSampleSlots);
+        const int smpRoute = mpc::clamp(getInt(kSampleRoute), 0, 1);
+        const int smpMode = mpc::clamp(getInt(kSampleMode), 0, 2);
+        const bool smpTrack = (getInt(kSamplePitch) != 0);
+        const float smpTuneSt = mpc::clamp(get(kSampleTune), -24.0f, 24.0f);
+        if (smpSlot != lastSmpSlot_) {
+            lastSmpSlot_ = smpSlot;
+            smpPlayPos_ = 0.0;
+            smpFadeEnv_ = 0.0f;
+            smpPlaying_ = (smpSlot > 0 && smpSlot <= (int)sampleBank_.size() && ampEnv_.isActive());
+            forceCtrlUpdate_ = true;
+        }
 
         const float tuneSt = get(kDroneTune);
         const float wobbleDepth01 = get(kWobbleDepth) * 0.01f;
@@ -970,6 +1030,7 @@ public:
             const float throatAmt = mpc::clamp(throatSmoother_.process() + 0.12f * at, 0.0f, 1.0f);
             const float subWeight = subSmoother_.process();
             const float spaceMix = spaceMixSmoother_.process();
+            const float smpMix = sampleMixSmoother_.process();
             const float effWobbleDepth = mpc::clamp(wobbleDepth01 + 0.16f * at * (1.0f - 0.50f * wobbleDepth01), 0.0f, 1.0f);
             const float effLipDrive = mpc::clamp(lipDrive01 + 0.14f * at * (1.0f - 0.70f * lipDrive01), 0.0f, 1.0f);
 
@@ -979,6 +1040,8 @@ public:
                 slapPitchEnv_ = 0.0f;
                 slapClickEnv_ = 0.0f;
                 barkTransient_ = 0.0f;
+                smpPlaying_ = false;
+                smpPlayPos_ = 0.0;
                 boreDelayInc_ = 0.0f;
                 boreLinMix_ = 0.0f;
                 snapBoreDelay_ = true;
@@ -1034,6 +1097,11 @@ public:
                 }
                 if (throatMode == 3) {
                     barkTransient_ = std::max(barkTransient_, trigAmt * 0.75f);
+                }
+                if (smpMode == 2 && smpSlot > 0 && smpSlot <= (int)sampleBank_.size()) {
+                    smpPlayPos_ = 0.0;
+                    smpPlaying_ = true;
+                    smpFadeEnv_ = 0.0f;
                 }
             }
 
@@ -1102,6 +1170,38 @@ public:
                 formantsL_.update(morphPos, focus, 1.0f);
                 formantsR_.update(morphPos, focus, f23ScaleR);
                 lastMorphViz = morphPos;
+
+                // Control-rate Sample Layer pitch increment (zero std::pow per sample)
+                if (smpSlot > 0 && smpSlot <= (int)sampleBank_.size()) {
+                    const auto& clip = sampleBank_[(size_t)(smpSlot - 1)];
+                    const double semi = smpTrack ? (double)(glideNote + smpTuneSt - 36.0f) : (double)smpTuneSt;
+                    const double pitchRatio = std::pow(2.0, semi / 12.0);
+                    smpRateInc_ = mpc::clamp((clip.sampleRate / sr_) * pitchRatio, 0.0625, 16.0);
+                }
+            }
+
+            // Sample Layer playback engine (early-exit zero overhead when Off or Mix == 0)
+            float sampleOut = 0.0f;
+            if (smpSlot > 0 && smpSlot <= (int)sampleBank_.size() && smpMix > 0.001f && smpPlaying_) {
+                const auto& clip = sampleBank_[(size_t)(smpSlot - 1)];
+                const size_t len = clip.data.size();
+                if (len > 1) {
+                    const size_t idx0 = (size_t)smpPlayPos_;
+                    if (idx0 < len) {
+                        const size_t idx1 = (idx0 + 1 < len) ? (idx0 + 1) : ((smpMode == 1) ? 0 : idx0);
+                        const float frac = (float)(smpPlayPos_ - (double)idx0);
+                        sampleOut = (clip.data[idx0] + frac * (clip.data[idx1] - clip.data[idx0])) * smpFadeEnv_;
+                        if (smpFadeEnv_ < 1.0f) smpFadeEnv_ = std::min(1.0f, smpFadeEnv_ + smpFadeInc_);
+                    }
+                    smpPlayPos_ += smpRateInc_;
+                    if (smpPlayPos_ >= (double)len) {
+                        if (smpMode == 1) {
+                            while (smpPlayPos_ >= (double)len) smpPlayPos_ -= (double)len;
+                        } else {
+                            smpPlaying_ = false;
+                        }
+                    }
+                }
             }
 
             // Stage 1: Lip-Reed & Throat Exciter
@@ -1114,6 +1214,12 @@ public:
             const float edgeBlend = mpc::clamp((effLipDrive - 0.20f) * 1.25f, 0.0f, 1.0f);
             float rawExc = softBlend * (0.80f * sineSig + 0.20f * dcFreePulse)
                          + (1.0f - softBlend) * (0.56f * dcFreePulse + 0.44f * sawSig);
+
+            if (smpRoute == 0 && smpMix > 0.001f) {
+                // Soft-clip sample drive before waveshaper to preserve waveguide stability
+                const float excSample = fastTanh(sampleOut * 1.8f);
+                rawExc = (1.0f - smpMix) * rawExc + smpMix * excSample;
+            }
 
             // Sung vocal-cord throat modulation (AM + harmonic growl sidebands into the lips)
             barkTransient_ *= barkDecayCoef_;
@@ -1207,8 +1313,13 @@ public:
             const float subGain = (0.78f + 0.95f * subWeight) * subModelScale;
             const float subMono = subSplit * subGain + subOct;
 
-            // Feed upper harmonics + direct lip-buzz edge through a single pre-formant saturator (saves 10 fastTanh/sample vs per-band SVF drive!)
-            const float buzzRaw = (boreDucked - subSplit) * (0.76f + 0.55f * effLipDrive) + (0.32f * edgeBlend) * exciter;
+            // Feed upper harmonics + direct lip-buzz edge (+ optional Layer sample) through pre-formant saturator
+            const float sampleLayerSig = (smpRoute == 1 && smpMix > 0.001f)
+                ? (sampleHp_.process(sampleOut) * smpMix * 1.25f)
+                : 0.0f;
+            const float buzzRaw = (boreDucked - subSplit) * (0.76f + 0.55f * effLipDrive)
+                                + (0.32f * edgeBlend) * exciter
+                                + sampleLayerSig;
             const float preFormDrive = 1.0f + 3.2f * effLipDrive * effLipDrive;
             const float buzzShaped = (preFormDrive > 1.02f) ? (fastTanh(buzzRaw * preFormDrive) * (1.0f + 0.35f * effLipDrive)) : buzzRaw;
             const float rawFormL = formantsL_.process(buzzShaped);
@@ -1249,7 +1360,7 @@ public:
             if (currentProgram_ != lastProgram_) {
                 lastProgram_ = currentProgram_;
                 requestDisplayUpdate();
-                for (int i = 0; i < kVizBreath; ++i) {
+                for (int i = 0; i < kNumParams; ++i) {
                     if (param(i).automatable) {
                         notifyHostParameterChanged(i);
                     }
@@ -1286,6 +1397,105 @@ public:
 
 private:
     static constexpr int kMaxHeld = 16;
+    static constexpr int kMaxSampleSlots = 16;
+    static constexpr size_t kMaxFramesPerSlot = 720000u;  // 15 s @ 48 kHz (~2.88 MB)
+    static constexpr size_t kMaxTotalFrames = 8388608u;   // 32 MB total across all slots
+
+    struct SampleSlot {
+        std::string name;         // Filename stem (for diagnostics)
+        std::vector<float> data;  // Mono-summed, peak-normalized to -1.0 dBFS
+        double sampleRate = 44100.0;
+        bool valid = false;
+    };
+
+    static bool hasWavExtension(const std::string& fn)
+    {
+        if (fn.size() < 4) return false;
+        const size_t n = fn.size();
+        return fn[n - 4] == '.'
+            && std::tolower((unsigned char)fn[n - 3]) == 'w'
+            && std::tolower((unsigned char)fn[n - 2]) == 'a'
+            && std::tolower((unsigned char)fn[n - 1]) == 'v';
+    }
+
+    // Deterministic WAV bank loader (non-RT; called once from prepare()).
+    void loadSampleBank()
+    {
+        samplesLoaded_ = true;
+        sampleBank_.clear();
+
+        const std::string dir = mpc::contentFolder() + "/Samples";
+        std::vector<std::string> files;
+
+#if defined(_WIN32)
+        const std::string pattern = dir + "/*";
+        WIN32_FIND_DATAA fd;
+        HANDLE h = FindFirstFileA(pattern.c_str(), &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+                const std::string fn(fd.cFileName);
+                if (!fn.empty() && fn[0] != '.' && hasWavExtension(fn)) {
+                    files.push_back(fn);
+                }
+            } while (FindNextFileA(h, &fd) != 0);
+            FindClose(h);
+        }
+#else
+        if (DIR* d = opendir(dir.c_str())) {
+            while (struct dirent* ent = readdir(d)) {
+                const std::string fn(ent->d_name);
+                if (!fn.empty() && fn[0] != '.' && hasWavExtension(fn)) {
+                    files.push_back(fn);
+                }
+            }
+            closedir(d);
+        }
+#endif
+
+        std::sort(files.begin(), files.end());
+
+        size_t totalFrames = 0;
+        for (const auto& fn : files) {
+            if ((int)sampleBank_.size() >= kMaxSampleSlots) break;
+
+            ::dsp::WavData w;
+            if (!::dsp::loadWav(dir + "/" + fn, w)) continue;
+            if (w.numFrames() < 2 || w.sampleRate <= 0.0 || w.numChannels() < 1) continue;
+
+            const size_t frames = std::min(w.numFrames(), kMaxFramesPerSlot);
+            if (totalFrames + frames > kMaxTotalFrames) break;
+
+            SampleSlot slot;
+            slot.name = fn.substr(0, fn.size() - 4);
+            slot.sampleRate = w.sampleRate;
+            slot.data.resize(frames);
+
+            const int numCh = w.numChannels();
+            const float invCh = 1.0f / (float)numCh;
+            float maxAbs = 0.0f;
+            for (size_t i = 0; i < frames; ++i) {
+                float sum = 0.0f;
+                for (int c = 0; c < numCh; ++c) {
+                    sum += w.channels[(size_t)c][i];
+                }
+                const float v = sum * invCh;
+                slot.data[i] = v;
+                const float a = std::fabs(v);
+                if (a > maxAbs) maxAbs = a;
+            }
+            if (maxAbs > 1.0e-4f) {
+                const float scale = 0.89125f / maxAbs; // -1.0 dBFS target
+                for (size_t i = 0; i < frames; ++i) {
+                    slot.data[i] *= scale;
+                }
+            }
+
+            slot.valid = true;
+            totalFrames += frames;
+            sampleBank_.push_back(std::move(slot));
+        }
+    }
 
     static inline float evalStepShape(StepCurve curve, float p, float snap01) noexcept
     {
@@ -1374,6 +1584,10 @@ private:
                     subEdgeSamples_ = 0;
                     subPhaseOffset_ = 0.0f;
                     subPhaseRemaining_ = 0.0f;
+                    smpPlayPos_ = 0.0;
+                    smpFadeEnv_ = 0.0f;
+                    const int slotIdx = mpc::clamp(getInt(kSampleSlot), 0, kMaxSampleSlots);
+                    smpPlaying_ = (slotIdx > 0 && slotIdx <= (int)sampleBank_.size());
                     if (!transportPlaying) {
                         double p = std::fmod(-(double)pocketOffs, (double)patLen);
                         if (p < 0.0) p += (double)patLen;
@@ -2128,7 +2342,7 @@ private:
     SVF breathFilter_, sniffFilter_, slapFilter_;
     DelayLine boreDelay_;
     OnePoleLP boreDampLp_, subLp_, subTrigLp_, wobbleSlew_;
-    OnePoleHP boreDcBlocker_;
+    OnePoleHP boreDcBlocker_, sampleHp_;
     DCBlocker excDcBlocker_;
     VocalTractFormants formantsL_, formantsR_;
     AetherSpace space_;
@@ -2138,7 +2352,17 @@ private:
 
     // Smoothers
     Smoother noteSmoother_, outGainSmoother_, vowelSmoother_, breathSmoother_, lipDriveSmoother_;
-    Smoother tootSmoother_, throatSmoother_, subSmoother_, spaceMixSmoother_, polyAtSmoother_;
+    Smoother tootSmoother_, throatSmoother_, subSmoother_, spaceMixSmoother_, sampleMixSmoother_, polyAtSmoother_;
+
+    // OPx4-Style Sample Layer bank & playback state
+    std::vector<SampleSlot> sampleBank_;
+    bool samplesLoaded_ = false;
+    double smpPlayPos_ = 0.0;
+    double smpRateInc_ = 1.0;
+    bool smpPlaying_ = false;
+    int lastSmpSlot_ = 0;
+    float smpFadeEnv_ = 1.0f;
+    float smpFadeInc_ = 0.01f;
 
     // Voice & modulation runtime state
     int heldNotes_[kMaxHeld] = {};

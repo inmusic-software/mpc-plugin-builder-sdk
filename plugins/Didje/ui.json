@@ -106,6 +106,20 @@
       ]
     },
     {
+      "name": "SAMPLE",
+      "background": "bg_sample.png",
+      "controls": [
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+        "empty", "empty", "empty", "empty",
+
+        { "param": "Sample Slot",  "widget": "knob", "overlay": "menu" },
+        { "param": "Sample Mix",   "widget": "fader" },
+        { "param": "Sample Tune",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Out Gain",     "widget": "fader" }
+      ]
+    },
+    {
       "name": "PAT TRAD",
       "background": "bg_patterns.png",
       "controls": [
