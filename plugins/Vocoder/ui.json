@@ -1,0 +1,54 @@
+{
+  "kit": "cyan",
+  "qlinkGroups": "columns",
+  "pages": [
+    {
+      "name": "VOCODER",
+      "controls": [
+        { "param": "Makeup",    "widget": "knob" },
+        { "param": "Formant",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Attack",    "widget": "knob" },
+        "empty",
+
+        { "param": "Mix",       "widget": "fader" },
+        { "param": "Band W",    "widget": "knob" },
+        { "param": "Release",   "widget": "knob" },
+        "empty",
+
+        { "param": "Volume",    "widget": "fader" },
+        { "param": "Width",     "widget": "knob" },
+        { "param": "Sibilance", "widget": "knob" },
+        "empty",
+
+        { "param": "Mode",      "widget": "knob", "overlay": "menu" },
+        { "param": "Freeze",    "widget": "switch" },
+        { "param": "Sib Mode",  "widget": "switch" },
+        "empty"
+      ]
+    },
+    {
+      "name": "CARRIER",
+      "controls": [
+        { "param": "Root",    "widget": "knob" },
+        { "param": "Wave",    "widget": "knob", "overlay": "menu" },
+        "empty",
+        "empty",
+
+        { "param": "Chord",   "widget": "knob", "overlay": "menu" },
+        { "param": "Pulse W", "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "Fine",    "widget": "knob", "polarity": "bipolar" },
+        { "param": "Sub",     "widget": "fader" },
+        "empty",
+        "empty",
+
+        { "param": "Detune",  "widget": "knob" },
+        { "param": "Noise",   "widget": "fader" },
+        "empty",
+        "empty"
+      ]
+    }
+  ]
+}
