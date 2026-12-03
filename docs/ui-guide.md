@@ -61,6 +61,7 @@ For full control over the look (images, custom widgets, envelopes), read `ui-ref
 | Field | Meaning |
 |---|---|
 | `pages[].name` | Function-key label. Up to 32 pages. |
+| `pages[].key` | Optional. Consecutive pages with the same `key` share one function key as **sub-tabs**: pressing that key again steps to the next page (up to 8 per key). Use it when a plugin has more pages than the six function keys, e.g. `"key": "OPS"` on six operator pages. Each page keeps its own `name` and Q-Link map. |
 | `pages[].background` | Optional: a PNG from the project's `assets/` folder (copied into `Plugin Skins/` by the build) drawn behind that page's controls, over the background colour. Size it to the 1280-wide touch screen area of the tab. |
 | `pages[].controls[]` | Up to 16 entries. A plain string is a parameter **name** exactly as declared in code (`floatParam("cutoff", "Cutoff", ...)` → `"Cutoff"`), shown as a generic slider (so use the object form with a `widget` instead); the string `"empty"` leaves the slot blank. |
 | `widget` | `"knob"` (film-strip knob with name and value), `"fader"` (horizontal film-strip fader under a name / value header), `"switch"` (toggle for bool parameters, 2–4 captioned segment buttons for choice parameters), `"slider"` (the default when no widget is given: the MPC's generic name + value bar, which looks plain beside kit widgets, so avoid it in a themed UI), `"text"` (a static heading; needs `text`), `"empty"`. |
@@ -114,4 +115,4 @@ To go from generated to hand-written, copy `build/<folder>/Plugin Skins/` to `pl
 
 ## What the generator cannot do
 
-Vertical faders, custom graphics beyond the kit, envelope displays, XY pads and sub-tabs. All are possible in the full format; see `ui-reference.md` and the hand-written section of `ui-kit/README.md`.
+Vertical faders, custom graphics beyond the kit, envelope displays and XY pads. (Sub-tabs are supported: see `pages[].key`.) All are possible in the full format; see `ui-reference.md` and the hand-written section of `ui-kit/README.md`.
