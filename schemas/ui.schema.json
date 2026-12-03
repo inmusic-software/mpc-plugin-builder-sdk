@@ -119,6 +119,11 @@
                     "minLength": 1,
                     "description": "Tab label shown over the function key. Keep it to 8 characters or fewer. Defaults to the page number."
                 },
+                "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional function-key group. Consecutive pages with the same key share one function key as sub-tabs: pressing the key again steps to the next page. At most 8 pages per key."
+                },
                 "background": {
                     "type": "string",
                     "pattern": "\\.png$",
