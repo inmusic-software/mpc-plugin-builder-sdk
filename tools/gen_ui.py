@@ -689,7 +689,7 @@ def tab_component(page, style):
                 children.append(entry("%s seg %d" % (ctl.param.name, ci), "Label",
                                       label_data("Text", style["text"], 22.0, "horizontallyCentred verticallyCentred", choice),
                                       "%d %d %d 40" % (SLOT_X[col] + x, SLOT_Y[row] + 54, width),
-                                      "No", "Hide", "Always", invalidating=invalidating))
+                                      "No", "Hide", "Always", remap=[("Data", ctl.param.handle)], invalidating=invalidating))
     return component_definition([], children, style["background"], bg_image=page.background)
 
 

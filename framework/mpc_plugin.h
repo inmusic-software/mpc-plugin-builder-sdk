@@ -558,6 +558,7 @@ public:
         const Program& p = programs_[(size_t)i];
         for (int k = 0; k < numParams() && k < (int)p.plainValues.size(); ++k) set(k, p.plainValues[(size_t)k]);
         stateLoadPending_.store(true, std::memory_order_release);
+        if (prepared_) requestDisplayUpdate();
     }
 
     std::string displayText(int i)

@@ -207,8 +207,46 @@ struct alignas(16) SVFBank16
     }
 };
 
-// Single 2nd-order Cytomic TPT SVF HPF for sibilance extraction
-struct SingleSVFHP
+// Single 4th-order cascaded Cytomic TPT SVF HPF (24 dB/oct) for sibilance extraction
+struct SingleSVFHP4
+{
+    float a1 = 1.0f, a2 = 0.0f, a3 = 0.0f;
+    float s1a = 0.0f, s2a = 0.0f;
+    float s1b = 0.0f, s2b = 0.0f;
+
+    void reset() { s1a = s2a = s1b = s2b = 0.0f; }
+
+    void set(float fcHz, float sr)
+    {
+        const float fc = mpc::clamp(fcHz, 20.0f, 0.45f * sr);
+        const float g  = std::tan(mpc::dsp::kPi * fc / sr);
+        a1 = 1.0f / (1.0f + g * (g + kSqrt2));
+        a2 = g * a1;
+        a3 = g * a2;
+    }
+
+    inline float process(float x)
+    {
+        // Stage 1
+        float v3 = x - s2a;
+        float v1 = a1 * s1a + a2 * v3;
+        float v2 = s2a + a2 * s1a + a3 * v3;
+        s1a = 2.0f * v1 - s1a;
+        s2a = 2.0f * v2 - s2a;
+        const float y1 = x - kSqrt2 * v1 - v2;
+
+        // Stage 2
+        v3 = y1 - s2b;
+        v1 = a1 * s1b + a2 * v3;
+        v2 = s2b + a2 * s1b + a3 * v3;
+        s1b = 2.0f * v1 - s1b;
+        s2b = 2.0f * v2 - s2b;
+        return y1 - kSqrt2 * v1 - v2;
+    }
+};
+
+// Single 2nd-order Cytomic TPT SVF HPF (12 dB/oct) for sibilance noise shaping
+struct SingleSVFHP2
 {
     float a1 = 1.0f, a2 = 0.0f, a3 = 0.0f;
     float s1 = 0.0f, s2 = 0.0f;
@@ -246,7 +284,7 @@ public:
         addParam(mpc::floatParam("output_vol",    "Volume",   -60.0f,    6.0f,   0.0f, "dB", 1));
         addParam(mpc::choiceParam("input_mode",   "Mode",     { "L->R", "R->L", "Internal" }, 0));
         addParam(mpc::floatParam("mix",           "Mix",        0.0f,  100.0f, 100.0f, "%",  0));
-        addParam(mpc::floatParam("makeup_gain",   "Makeup",     0.0f,   18.0f,   9.5f, "dB", 1));
+        addParam(mpc::floatParam("makeup_gain",   "Makeup",     0.0f,   18.0f,   6.0f, "dB", 1));
 
         // Block 2: Filter Bank (Params 4..7)
         addParam(mpc::floatParam("formant",       "Formant",  -12.0f,   12.0f,   0.0f, "st", 1));
@@ -257,8 +295,8 @@ public:
         // Block 3: Envelope & Intelligibility (Params 8..11)
         addParam(mpc::logParam  ("attack",        "Attack",     0.5f,  100.0f,   5.0f, "ms", 1));
         addParam(mpc::logParam  ("release",       "Release",    5.0f, 1000.0f,  60.0f, "ms", 0));
-        addParam(mpc::floatParam("sibilance",     "Sibilance",  0.0f,  100.0f,  35.0f, "%",  0));
-        addParam(mpc::choiceParam("sib_mode",     "Sib Mode", { "Noise", "Dry HP" }, 1));
+        addParam(mpc::floatParam("sibilance",     "Sibilance",  0.0f,  100.0f,  25.0f, "%",  0));
+        addParam(mpc::choiceParam("sib_mode",     "Sib Mode", { "Noise", "Dry HP" }, 0));
 
         // Block 4: Internal Carrier Pitch & Chord (Params 12..15)
         addParam(mpc::intParam   ("carrier_note",   "Root",     24,   84,  48, ""));
@@ -273,24 +311,70 @@ public:
         addParam(mpc::floatParam ("carrier_sub",    "Sub",      0.0f, 100.0f, 30.0f, "%",  0));
         addParam(mpc::floatParam ("carrier_noise",  "Noise",    0.0f, 100.0f,  5.0f, "%",  0));
 
-        // Precompute geometric analysis frequencies & base Q
+        // Precompute geometric analysis frequencies, base Q, and vocal formant pre-emphasis gains
         const float ratio = std::pow(kMaxFreqHz / kMinFreqHz, 1.0f / (float)(kNumBands - 1));
         const float sqrtR = std::sqrt(ratio);
         baseFracBW_ = sqrtR - (1.0f / sqrtR); // d_base = 1 / Q_base
         for (int k = 0; k < kNumBands; ++k)
-            analysisFreqs_[k] = kMinFreqHz * std::pow(ratio, (float)k);
+        {
+            const float fc = kMinFreqHz * std::pow(ratio, (float)k);
+            analysisFreqs_[k] = fc;
 
-        // 8 gain-staged factory presets (order matches ParamIndex 0..19)
+            // Band gain compensation:
+            //   - Compensates for 16-band energy split, rectifier 2/pi mean, and 0.5 linear pan factor.
+            //   - Applies classic vocal formant pre-emphasis (+3 dB/oct above 350 Hz, gentle sub-150 Hz tame)
+            //     so 1..5 kHz vowel/consonant formants articulate clearly instead of getting buried by low end.
+            float tilt = 1.0f;
+            if (fc < 150.0f)
+                tilt = 0.70f;
+            else if (fc > 350.0f)
+                tilt = std::min(2.6f, std::pow(fc / 350.0f, 0.45f));
+            bandGain_[k] = 4.5f * tilt;
+        }
+
+        // 32 gain-staged factory presets (order matches ParamIndex 0..19)
         // Fields: vol, mode, mix, makeup, formant, bandW, width, freeze,
         //         atk, rel, sib, sibMode, root, chord, fine, detune, wave, pw, sub, noise
-        addProgram("Init Submix L->R",    {  0.0f, 0, 100,  9.5f,  0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 35, 1, 48, 3, 0, 25, 0, 50, 30,  5 });
-        addProgram("Classic Robot (Int)", {  0.0f, 2, 100,  8.5f,  0.0f, 1.00f,  40, 0,  3.0f,  45.0f, 45, 0, 48, 0, 0, 20, 0, 50, 40, 10 });
-        addProgram("Lush Minor Pad",      { -1.0f, 2, 100,  8.0f,  2.0f, 1.15f,  85, 0, 15.0f, 180.0f, 25, 1, 48, 5, 0, 35, 3, 50, 25,  5 });
-        addProgram("Tight Drum Talk",     {  0.0f, 0, 100,  9.0f,  0.0f, 0.85f,  60, 0,  1.0f,  25.0f, 50, 1, 36, 2, 0, 15, 1, 50, 50,  0 });
-        addProgram("Monster Bass",        { -0.5f, 2, 100,  8.5f, -7.0f, 1.00f,  25, 0,  4.0f,  70.0f, 20, 0, 36, 1, 0, 20, 2, 35, 70,  0 });
-        addProgram("Chipmunk Choir",      { -0.5f, 0, 100,  9.0f,  8.0f, 0.90f,  90, 0,  8.0f,  90.0f, 40, 1, 60, 4, 0, 30, 3, 50, 10,  5 });
-        addProgram("Whisper Ghost",       { -1.0f, 2,  90,  9.0f,  3.0f, 1.30f, 100, 0, 12.0f, 250.0f, 65, 0, 48, 7, 0, 25, 1, 50,  0, 85 });
-        addProgram("Submix Reverse R->L", {  0.0f, 1, 100,  9.5f,  0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 35, 1, 48, 3, 0, 25, 0, 50, 30,  5 });
+        //
+        // Core 0..7 (original order preserved for project compatibility)
+        addProgram("Init Submix L->R",     {  0.0f, 0, 100,  6.0f,   0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 25, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("Classic Robot (Int)",  {  0.0f, 2, 100,  5.5f,   0.0f, 1.00f,  40, 0,  3.0f,  45.0f, 35, 0, 48, 0, 0, 20, 0, 50, 40,  10 });
+        addProgram("Lush Minor Pad",       { -1.0f, 2, 100,  5.0f,   2.0f, 1.15f,  85, 0, 15.0f, 180.0f, 20, 0, 48, 5, 0, 35, 3, 50, 25,   5 });
+        addProgram("Tight Drum Talk",      {  0.0f, 0, 100,  6.0f,   0.0f, 0.85f,  60, 0,  1.0f,  25.0f, 15, 0, 36, 2, 0, 15, 1, 50, 50,   0 });
+        addProgram("Monster Bass",         { -0.5f, 2, 100,  5.5f,  -7.0f, 1.00f,  25, 0,  4.0f,  70.0f, 15, 0, 36, 1, 0, 20, 2, 35, 70,   0 });
+        addProgram("Chipmunk Choir",       { -0.5f, 0, 100,  6.0f,   8.0f, 0.90f,  90, 0,  8.0f,  90.0f, 30, 0, 60, 4, 0, 30, 3, 50, 10,   5 });
+        addProgram("Whisper Ghost",        { -1.0f, 2,  90,  6.0f,   3.0f, 1.30f, 100, 0, 12.0f, 250.0f, 55, 0, 48, 7, 0, 25, 1, 50,  0,  85 });
+        addProgram("Submix Reverse R->L",  {  0.0f, 1, 100,  6.0f,   0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 25, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+
+        // External Submix (L->R) vocal, synth & percussion specialties (8..15)
+        addProgram("L->R Crisp Pop Vocal", {  0.0f, 0, 100,  6.5f,   1.5f, 0.90f,  65, 0,  2.0f,  40.0f, 35, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Warm Analog",     {  0.0f, 0, 100,  5.5f,  -1.0f, 1.25f,  45, 0, 10.0f, 110.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Daft Funk",       {  0.0f, 0, 100,  7.5f,   2.0f, 0.75f,  30, 0,  1.5f,  35.0f, 40, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Deep Baritone",   {  0.0f, 0, 100,  6.5f,  -5.5f, 1.05f,  20, 0,  6.0f,  80.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Ethereal Choir",  { -1.0f, 0, 100,  5.5f,   3.0f, 1.35f, 100, 0, 25.0f, 320.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Glassy Metallic", { -0.5f, 0, 100,  8.5f,   4.0f, 0.35f,  90, 0,  4.0f, 120.0f, 25, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Percussive Chop", {  0.0f, 0, 100,  7.0f,   0.0f, 0.80f,  55, 0,  0.5f,  15.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("L->R Parallel Glue",   {  0.0f, 0,  55,  6.0f,   2.5f, 1.10f,  80, 0,  5.0f,  75.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+
+        // Internal Carrier: classic vocoders & musical chords (16..23)
+        addProgram("Int: C3 Electro Saw",  {  0.0f, 2, 100,  6.0f,   0.0f, 0.80f,  20, 0,  2.0f,  35.0f, 40, 0, 48, 0, 0, 12, 0, 50, 35,   8 });
+        addProgram("Int: A2 Dark Min7",    { -1.0f, 2, 100,  5.0f,  -1.0f, 1.15f,  85, 0, 12.0f, 160.0f, 20, 0, 45, 5, 0, 40, 3, 50, 30,   5 });
+        addProgram("Int: F2 Warm Maj7",    { -1.0f, 2, 100,  5.0f,   1.0f, 1.20f,  90, 0, 18.0f, 220.0f, 20, 0, 41, 6, 0, 30, 2, 35, 25,   5 });
+        addProgram("Int: D3 5th Power",    {  0.0f, 2, 100,  5.5f,   0.5f, 0.95f,  55, 0,  4.0f,  55.0f, 30, 0, 50, 2, 0, 30, 3, 50, 35,   5 });
+        addProgram("Int: E2 Acid Pulse",   {  0.0f, 2, 100,  6.5f,   1.0f, 0.75f,  35, 0,  3.0f,  40.0f, 35, 0, 40, 1, 0, 18, 1, 18, 50,   5 });
+        addProgram("Int: G3 Bright Major", { -1.0f, 2, 100,  5.0f,   2.5f, 1.10f,  95, 0, 10.0f, 140.0f, 25, 0, 55, 4, 0, 35, 3, 50, 15,   5 });
+        addProgram("Int: C3 Sus4 Tension", { -1.0f, 2, 100,  5.0f,   0.0f, 1.20f, 100, 0, 20.0f, 280.0f, 20, 0, 48, 7, 0, 45, 2, 42, 20,   8 });
+        addProgram("Int: G2 Sub Growl",    {  0.0f, 2, 100,  6.0f,  -5.0f, 0.95f,  15, 0,  3.0f,  50.0f, 20, 0, 43, 0, 0, 15, 2, 30, 90,   5 });
+
+        // Creative, FX, drums & reverse submix (24..31)
+        addProgram("Int: C4 Angel Voices", { -1.0f, 2, 100,  5.0f,   4.5f, 1.15f, 100, 0, 16.0f, 240.0f, 25, 0, 60, 6, 0, 35, 3, 50,  0,   8 });
+        addProgram("Int: C2 Cyber Demon",  { -0.5f, 2, 100,  6.0f, -11.0f, 0.90f,  35, 0,  4.0f,  75.0f, 20, 0, 36, 2, 0, 25, 2, 28, 85,  20 });
+        addProgram("Int: Breath & Wind",   { -1.0f, 2, 100,  6.5f,   2.0f, 1.40f, 100, 0, 25.0f, 350.0f, 70, 0, 48, 0, 0, 10, 1, 50,  0, 100 });
+        addProgram("Int: Drum Resonator",  {  0.0f, 2, 100,  7.0f,   0.0f, 0.65f,  70, 0,  0.8f,  30.0f, 45, 0, 38, 3, 0, 22, 0, 50, 40,   0 });
+        addProgram("Int: Metallic Bell",   { -0.5f, 2, 100,  8.5f,   6.0f, 0.30f,  90, 0,  3.0f, 260.0f, 20, 0, 52, 7, 0, 15, 1, 15,  0,   5 });
+        addProgram("Int: Lo-Fi Radio Bot", {  0.0f, 2, 100,  7.5f,   1.5f, 0.55f,  10, 0,  2.5f,  35.0f, 45, 1, 45, 0, 0,  8, 1, 25, 20,  15 });
+        addProgram("R->L Crisp Pop Vocal", {  0.0f, 1, 100,  6.5f,   1.5f, 0.90f,  65, 0,  2.0f,  40.0f, 35, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
+        addProgram("R->L Ethereal Choir",  { -1.0f, 1, 100,  5.5f,   3.0f, 1.35f, 100, 0, 25.0f, 320.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,   5 });
     }
 
     bool formatValue(int index, float plain, std::string& out) override
@@ -350,10 +434,19 @@ public:
         smSub_.setTime(10.0f, ctrlRate);
         smNoise_.setTime(10.0f, ctrlRate);
 
-        // Fixed sibilance HPF & fast envelope coefficients (1 ms atk / 20 ms rel)
+        // Fixed 4th-order sibilance HPF, noise shaper HPF, and fast envelope coefficients (2 ms atk / 18 ms rel)
         sibHpf_.set(kSibFreqHz, sr_);
-        sibAlphaA_ = 1.0f - std::exp(-1.0f / (0.001f * sr_));
-        sibAlphaR_ = 1.0f - std::exp(-1.0f / (0.020f * sr_));
+        sibNoiseHpf_.set(7200.0f, sr_);
+        sibAlphaA_ = 1.0f - std::exp(-1.0f / (0.002f * sr_));
+        sibAlphaR_ = 1.0f - std::exp(-1.0f / (0.018f * sr_));
+        sibGateAlpha_ = 1.0f - std::exp(-1.0f / (0.005f * sr_));
+
+        // Modulator DC/rumble blocker (~80 Hz 1-pole HPF), AGC envelope (15 ms atk / 180 ms rel),
+        // and 2nd-stage envelope post-smoother (3.5 ms, removes low-band audio-rate ripple)
+        modHpCoeff_   = std::exp(-2.0f * mpc::dsp::kPi * 80.0f / sr_);
+        modAgcAlphaA_ = 1.0f - std::exp(-1.0f / (0.015f * sr_));
+        modAgcAlphaR_ = 1.0f - std::exp(-1.0f / (0.180f * sr_));
+        envSmoothAlpha_ = 1.0f - std::exp(-1.0f / (0.0035f * sr_));
 
         // Mode switch crossfade step (~5 ms)
         modeFadeStep_ = 1.0f / std::max(1.0f, 0.005f * sr_);
@@ -384,8 +477,14 @@ public:
         analysisBank_.reset();
         synthesisBank_.reset();
         std::memset(env_, 0, sizeof(env_));
+        std::memset(envSmooth_, 0, sizeof(envSmooth_));
+        modHpX1_ = 0.0f;
+        modHpY1_ = 0.0f;
+        modAgcEnv_ = 0.0f;
         sibHpf_.reset();
+        sibNoiseHpf_.reset();
         sibEnv_ = 0.0f;
+        sibGateSmooth_ = 0.0f;
         sibNoise_.reseed(0x51B1A4CEu);
         carNoise_.reseed(0xCA771E75u);
 
@@ -515,11 +614,28 @@ public:
                     if (modeFade_ > 1.0f) modeFade_ = 1.0f;
                 }
 
+                // Modulator conditioning: 80 Hz DC/rumble blocker + soft noise-gated AGC
+                const float xModHp = modHpCoeff_ * (modHpY1_ + xMod - modHpX1_);
+                modHpX1_ = xMod;
+                modHpY1_ = xModHp;
+
+                const float modAbs = std::fabs(xModHp);
+                const float agcAlpha = (modAbs > modAgcEnv_) ? modAgcAlphaA_ : modAgcAlphaR_;
+                modAgcEnv_ += agcAlpha * (modAbs - modAgcEnv_);
+                if (modAgcEnv_ < kEnvFloor) modAgcEnv_ = 0.0f;
+
+                // Noise-gated leveling: silence below -50 dBFS stays at 1.0x (never boosts room noise);
+                // active vocal smoothly levels toward 0.35 nominal so quiet & loud syllables vocode evenly.
+                const float agcGate = mpc::clamp((modAgcEnv_ - 0.003f) / 0.012f, 0.0f, 1.0f);
+                const float rawAgcGain = mpc::clamp(0.35f / std::max(modAgcEnv_, 0.04f), 0.5f, 6.0f);
+                const float modLevelGain = 1.0f + agcGate * (rawAgcGain - 1.0f);
+                const float xModNorm = xModHp * modLevelGain;
+
                 // SYS-02: Analysis Filter Bank (16x 4th-order TPT SVF)
                 float yMod[kNumBands];
-                analysisBank_.processSample(xMod, yMod);
+                analysisBank_.processSample(xModNorm, yMod);
 
-                // SYS-03: Asymmetric Envelope Followers + Freeze
+                // SYS-03: 2-Stage Asymmetric Envelope Followers + Freeze
                 if (!freeze)
                 {
                     for (int k = 0; k < kNumBands; ++k)
@@ -530,14 +646,20 @@ public:
                         float next = prev + a * (m - prev);
                         if (next < kEnvFloor) next = 0.0f;
                         env_[k] = next;
+
+                        // 2nd-stage 3.5 ms smoother removes low-band audio-rate rectifier ripple
+                        float sm = envSmooth_[k] + envSmoothAlpha_ * (next - envSmooth_[k]);
+                        if (sm < kEnvFloor) sm = 0.0f;
+                        envSmooth_[k] = sm;
                     }
                 }
 
-                // SYS-04: Sibilance / Unvoiced Bypass
+                // SYS-04: Unvoiced Sibilance Path (4th-order 6.5 kHz HPF + Voiced/Unvoiced Gate)
                 float uSib = 0.0f;
                 if (sibAmt > 1.0e-5f)
                 {
-                    const float xHp = sibHpf_.process(xMod);
+                    // Use pre-AGC modulator (xModHp) so quiet breaths/room hiss never get boosted into shaker noise
+                    const float xHp = sibHpf_.process(xModHp);
                     if (!freeze)
                     {
                         const float mSib = std::fabs(xHp);
@@ -545,33 +667,48 @@ public:
                         sibEnv_ += aSib * (mSib - sibEnv_);
                         if (sibEnv_ < kEnvFloor) sibEnv_ = 0.0f;
                     }
-                    if (sibMode == 0) // Noise-gated sibilance
+
+                    // Estimate voiced energy from low-mid bands (1..6, ~133..750 Hz) and require a real
+                    // sibilant level above noise floor (0.015) so breaths/transients don't trigger shaker bursts.
+                    const float voicedEnergy = (envSmooth_[1] + envSmooth_[2] + envSmooth_[3]
+                                              + envSmooth_[4] + envSmooth_[5] + envSmooth_[6]) * (1.0f / 6.0f);
+                    const float sibLevelGate = mpc::clamp((sibEnv_ - 0.012f) / 0.025f, 0.0f, 1.0f);
+                    const float sibRatio = sibEnv_ / (sibEnv_ + 1.5f * voicedEnergy + 0.02f);
+                    const float rawGate  = sibLevelGate * mpc::clamp((sibRatio - 0.35f) * 2.5f, 0.0f, 1.0f);
+                    sibGateSmooth_ += sibGateAlpha_ * (rawGate - sibGateSmooth_);
+                    if (sibGateSmooth_ < kEnvFloor) sibGateSmooth_ = 0.0f;
+
+                    if (sibMode == 0) // High-passed air noise gated by unvoiced detector (zero raw vocal bleed)
                     {
-                        uSib = sibAmt * sibEnv_ * sibNoise_.process() * 2.0f;
+                        const float hpNoise = sibNoiseHpf_.process(sibNoise_.process());
+                        uSib = sibAmt * sibEnv_ * sibGateSmooth_ * hpNoise * 0.85f;
                     }
-                    else // Direct Dry HP bleed (muted when frozen)
+                    else // Unvoiced-gated 24 dB/oct Dry HP consonant air (muted when frozen)
                     {
-                        uSib = freeze ? 0.0f : (sibAmt * xHp);
+                        uSib = freeze ? 0.0f : (sibAmt * sibGateSmooth_ * xHp * 0.30f);
                     }
                 }
 
-                // SYS-05: Synthesis Filter Bank + (-1)^k Polarity + Odd/Even Stereo Pan
+                // SYS-05: Synthesis Filter Bank + Formant-Weighted Envelopes + (-1)^k Polarity + Stereo Pan
                 float yCar[kNumBands];
                 synthesisBank_.processSample(xCar, yCar);
 
-                float sumL = 0.5f * uSib;
-                float sumR = 0.5f * uSib;
+                float sumL = 0.0f;
+                float sumR = 0.0f;
                 for (int k = 0; k < kNumBands; ++k)
                 {
                     const float sign = (k & 1) ? -1.0f : 1.0f;
-                    const float z = sign * env_[k] * yCar[k];
+                    // Formant-weighted envelope with soft per-band ceiling so single resonances don't clip
+                    const float rawEnv = envSmooth_[k] * bandGain_[k];
+                    const float gBand  = rawEnv / (1.0f + 0.35f * rawEnv);
+                    const float z = sign * gBand * yCar[k];
                     sumL += panL_[k] * z;
                     sumR += panR_[k] * z;
                 }
 
-                // SYS-07: Makeup Gain -> Pade Soft Clipper -> Dry/Wet Mix -> Master Vol
-                const float wetL = padeSat(makeup * sumL) * modeFade_;
-                const float wetR = padeSat(makeup * sumR) * modeFade_;
+                // SYS-07: Makeup Gain -> Independent Sibilance Inject -> Pade Soft Clipper -> Dry/Wet -> Master Vol
+                const float wetL = padeSat(makeup * sumL + uSib) * modeFade_;
+                const float wetR = padeSat(makeup * sumR + uSib) * modeFade_;
 
                 outL[idx] = outGain * (dryMix * dryL + mix * wetL);
                 outR[idx] = outGain * (dryMix * dryR + mix * wetR);
@@ -588,7 +725,7 @@ private:
         info.name         = "Vocoder";
         info.vendor       = "PhilippeBack";
         info.uniqueId     = MPC_FOURCC('V','o','c','1');
-        info.version      = 1000;
+        info.version      = 1100;
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -757,15 +894,29 @@ private:
     SVFBank16 analysisBank_;
     SVFBank16 synthesisBank_;
     alignas(16) float analysisFreqs_[kNumBands] = {};
+    alignas(16) float bandGain_[kNumBands] = {};
     alignas(16) float env_[kNumBands] = {};
+    alignas(16) float envSmooth_[kNumBands] = {};
     alignas(16) float panL_[kNumBands] = {};
     alignas(16) float panR_[kNumBands] = {};
 
+    // Modulator conditioning (80 Hz rumble HPF + noise-gated AGC + 2nd-stage env smoother)
+    float modHpCoeff_     = 0.988f;
+    float modHpX1_        = 0.0f;
+    float modHpY1_        = 0.0f;
+    float modAgcEnv_      = 0.0f;
+    float modAgcAlphaA_   = 0.0015f;
+    float modAgcAlphaR_   = 0.00012f;
+    float envSmoothAlpha_ = 0.0065f;
+
     // Sibilance path
-    SingleSVFHP        sibHpf_;
-    float              sibEnv_    = 0.0f;
-    float              sibAlphaA_ = 0.02f;
-    float              sibAlphaR_ = 0.001f;
+    SingleSVFHP4       sibHpf_;
+    SingleSVFHP2       sibNoiseHpf_;
+    float              sibEnv_        = 0.0f;
+    float              sibGateSmooth_ = 0.0f;
+    float              sibGateAlpha_  = 0.0045f;
+    float              sibAlphaA_     = 0.02f;
+    float              sibAlphaR_     = 0.001f;
     mpc::dsp::WhiteNoise sibNoise_{ 0x51B1A4CEu };
 
     // Internal carrier (up to 4 chord voices x 2 oscs + sub + noise)

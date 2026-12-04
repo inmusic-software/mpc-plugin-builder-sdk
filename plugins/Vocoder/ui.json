@@ -1,9 +1,15 @@
 {
-  "kit": "cyan",
+  "kit": { "theme": "mpc-red", "accent": "ffff1e28" },
+  "style": {
+    "background": "ff18191c",
+    "text": "fff0f2f5",
+    "muted": "ff9aa0a8"
+  },
   "qlinkGroups": "columns",
   "pages": [
     {
       "name": "VOCODER",
+      "background": "bg_vocoder.png",
       "controls": [
         { "param": "Makeup",    "widget": "knob" },
         { "param": "Formant",   "widget": "knob", "polarity": "bipolar" },
@@ -22,12 +28,13 @@
 
         { "param": "Mode",      "widget": "knob", "overlay": "menu" },
         { "param": "Freeze",    "widget": "switch" },
-        { "param": "Sib Mode",  "widget": "switch" },
+        { "param": "Sib Mode",  "widget": "knob", "overlay": "menu" },
         "empty"
       ]
     },
     {
       "name": "CARRIER",
+      "background": "bg_carrier.png",
       "controls": [
         { "param": "Root",    "widget": "knob" },
         { "param": "Wave",    "widget": "knob", "overlay": "menu" },
