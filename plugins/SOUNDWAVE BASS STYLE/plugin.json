@@ -1,0 +1,17 @@
+{
+  "name": "SOUNDWAVE BASS STYLE",
+  "manufacturer": "SOUNDWAVE",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "SwBs",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/soundwave-bass-style-arm32.so",
+  "file64": "VST/soundwave-bass-style-arm64.so",
+  "description": "Monophonic bass instrument with saw and square oscillators, sub, resonant filter, glide, drive and punchy envelopes.",
+  "author": "SOUNDWAVE",
+  "url": "",
+  "license": "MIT"
+}

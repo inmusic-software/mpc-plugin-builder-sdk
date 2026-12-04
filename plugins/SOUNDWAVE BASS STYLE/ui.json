@@ -1,0 +1,49 @@
+{
+  "kit": "mpc-red",
+  "pages": [
+    {
+      "name": "OSC",
+      "controls": [
+        {"param": "Main Wave", "widget": "switch"},
+        {"param": "Sub Level", "widget": "knob"},
+        {"param": "Sub Octave", "widget": "knob"},
+        {"param": "Pulse Width", "widget": "knob"},
+        {"param": "Detune", "widget": "knob"},
+        {"param": "Glide", "widget": "knob"},
+        {"param": "Accent", "widget": "knob"},
+        {"param": "Volume", "widget": "fader"}
+      ]
+    },
+    {
+      "name": "FILTER",
+      "controls": [
+        {"param": "Cutoff", "widget": "knob"},
+        {"param": "Resonance", "widget": "knob"},
+        {"param": "Filter Mode", "widget": "switch"},
+        {"param": "Env Amount", "widget": "knob", "polarity": "bipolar"},
+        {"param": "Drive", "widget": "knob"},
+        {"param": "Key Track", "widget": "knob"},
+        {"param": "Filt Attack", "widget": "fader"},
+        {"param": "Filt Decay", "widget": "fader"}
+      ]
+    },
+    {
+      "name": "AMP",
+      "controls": [
+        {"param": "Amp Attack", "widget": "fader"},
+        {"param": "Amp Decay", "widget": "fader"},
+        {"param": "Amp Sustain", "widget": "fader"},
+        {"param": "Amp Release", "widget": "fader"},
+        {"param": "Velocity", "widget": "knob"},
+        {"param": "Punch", "widget": "knob"},
+        {"param": "Volume", "widget": "fader"}
+      ]
+    }
+  ],
+  "style": {
+    "background": "ff1e1d1e",
+    "accent": "ffd31145",
+    "text": "ffffffff",
+    "muted": "ff6a6a6c"
+  }
+}
