@@ -405,6 +405,7 @@ public:
     const PluginInfo& info() const { return info_; }
     double sampleRate() const { return sampleRate_; }
     int    maxBlockSize() const { return blockSize_; }
+    bool   isBulkLoading() const { return bulkLoading_; }
 
     // ----- glue, used by the dispatcher below (do not call yourself) -------
     AEffect* effect_ = nullptr;
@@ -517,15 +518,16 @@ public:
         auto getU32 = [&](uint32_t& v) { if (pos + 4 > size) return false; v = 0; for (int i = 0; i < 4; ++i) v |= (uint32_t)data[pos + (size_t)i] << (8 * i); pos += 4; return true; };
         uint32_t version = 0, n = 0;
         if (!getU32(version) || !getU32(n)) return false;
+        bulkLoading_ = true;
         for (uint32_t k = 0; k < n; ++k)
         {
-            if (pos >= size) return false;
+            if (pos >= size) { bulkLoading_ = false; return false; }
             uint8_t idLen = data[pos++];
-            if (pos + idLen + 4 > size) return false;
+            if (pos + idLen + 4 > size) { bulkLoading_ = false; return false; }
             std::string id(reinterpret_cast<const char*>(data + pos), idLen); pos += idLen;
             uint32_t bits; getU32(bits); float plain; std::memcpy(&plain, &bits, 4);
             float norm = -1.0f;
-            if (version >= 2) { if (pos + 4 > size) return false; getU32(bits); std::memcpy(&norm, &bits, 4); }
+            if (version >= 2) { if (pos + 4 > size) { bulkLoading_ = false; return false; } getU32(bits); std::memcpy(&norm, &bits, 4); }
             for (int i = 0; i < numParams(); ++i)
             {
                 if (params_[(size_t)i].id != id) continue;
@@ -537,6 +539,7 @@ public:
                 break;
             }
         }
+        bulkLoading_ = false;
         uint32_t extraLen = 0;
         if (getU32(extraLen) && pos + extraLen <= size && extraLen > 0) loadExtraState(data + pos, extraLen);
         stateLoadPending_.store(true, std::memory_order_release);
@@ -556,7 +559,9 @@ public:
         if (programs_.empty() || i < 0 || i >= (int)programs_.size()) return;
         currentProgram_ = i;
         const Program& p = programs_[(size_t)i];
+        bulkLoading_ = true;
         for (int k = 0; k < numParams() && k < (int)p.plainValues.size(); ++k) set(k, p.plainValues[(size_t)k]);
+        bulkLoading_ = false;
         stateLoadPending_.store(true, std::memory_order_release);
         if (prepared_) requestDisplayUpdate();
     }
@@ -624,6 +629,7 @@ protected:
     double sampleRate_ = 44100.0;
     int blockSize_ = 128;
     bool prepared_ = false;
+    bool bulkLoading_ = false;
     std::atomic<bool> stateLoadPending_{false};
     std::vector<uint8_t> stateBuffer_;
     MidiEvent midiIn_[kMaxMidiEvents];

@@ -8,6 +8,31 @@
   "qlinkGroups": "columns",
   "pages": [
     {
+      "name": "MACROS",
+      "background": "bg_macros.png",
+      "controls": [
+        { "param": "CYLON",     "widget": "knob" },
+        { "param": "ANGEL",     "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "VP CHORUS", "widget": "knob" },
+        { "param": "WOBBLE",    "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "CLARITY",   "widget": "knob" },
+        { "param": "ALIEN",     "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "MONSTER",   "widget": "knob" },
+        { "param": "STUTTER",   "widget": "knob" },
+        "empty",
+        "empty"
+      ]
+    },
+    {
       "name": "VOCODER",
       "background": "bg_vocoder.png",
       "controls": [
@@ -36,23 +61,48 @@
       "name": "CARRIER",
       "background": "bg_carrier.png",
       "controls": [
-        { "param": "Root",    "widget": "knob" },
-        { "param": "Wave",    "widget": "knob", "overlay": "menu" },
+        { "param": "Root",      "widget": "knob" },
+        { "param": "Wave",      "widget": "knob", "overlay": "menu" },
+        { "param": "Pitch Trk", "widget": "knob", "overlay": "menu" },
+        "empty",
+
+        { "param": "Chord",     "widget": "knob", "overlay": "menu" },
+        { "param": "Pulse W",   "widget": "knob" },
+        { "param": "Glide",     "widget": "knob" },
+        "empty",
+
+        { "param": "Fine",      "widget": "knob", "polarity": "bipolar" },
+        { "param": "Sub",       "widget": "fader" },
+        { "param": "Car Drive", "widget": "knob" },
+        "empty",
+
+        { "param": "Detune",    "widget": "knob" },
+        { "param": "Noise",     "widget": "fader" },
+        { "param": "LFO Vib",   "widget": "knob" },
+        "empty"
+      ]
+    },
+    {
+      "name": "FX & MOD",
+      "background": "bg_fx.png",
+      "controls": [
+        { "param": "Depth",     "widget": "knob" },
+        { "param": "LFO Rate",  "widget": "knob", "overlay": "menu" },
+        { "param": "Ring Mod",  "widget": "fader" },
+        "empty",
+
+        { "param": "Tilt",      "widget": "knob", "polarity": "bipolar" },
+        { "param": "LFO Form",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Ring Hz",   "widget": "knob" },
+        "empty",
+
+        { "param": "Gate",      "widget": "knob" },
+        { "param": "Ensemble",  "widget": "knob", "overlay": "menu" },
         "empty",
         "empty",
 
-        { "param": "Chord",   "widget": "knob", "overlay": "menu" },
-        { "param": "Pulse W", "widget": "knob" },
-        "empty",
-        "empty",
-
-        { "param": "Fine",    "widget": "knob", "polarity": "bipolar" },
-        { "param": "Sub",     "widget": "fader" },
-        "empty",
-        "empty",
-
-        { "param": "Detune",  "widget": "knob" },
-        { "param": "Noise",   "widget": "fader" },
+        { "param": "Matrix",    "widget": "knob", "overlay": "menu" },
+        { "param": "Ens Mix",   "widget": "fader" },
         "empty",
         "empty"
       ]
