@@ -34,6 +34,7 @@
 #include "dsp/oscillator.h"
 #include "dsp/smoother.h"
 #include "VocoderFX.h"
+#include "VocoderPresets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -452,85 +453,24 @@ public:
             bandGain_[k]     = baseBandGain_[k];
         }
 
-        // Helper to register a 47-parameter preset (macros 34..41 always 0)
-        auto addVocPreset = [&](const char* name,
-            float vol, int mode, float mix, float makeup,
-            float formant, float bandW, float width, int freeze,
-            float atk, float rel, float sib, int sibMode,
-            int root, int chord, float fine, float detune,
-            int wave, float pw, float sub, float noise,
-            float depth = 100.0f, float tilt = 0.0f, float gate = -60.0f, int matrix = 0,
-            float carDrive = 0.0f, int pitchTrk = 0, float glide = 35.0f,
-            int lfoRate = 0, float lfoForm = 0.0f, float lfoVib = 0.0f,
-            int ensMode = 0, float ensMix = 50.0f, float ringMix = 0.0f, float ringHz = 85.0f,
-            float chopMix = 0.0f, int chopRate = 1,
-            int prog = 0, int progAdv = 0, float visorPan = 0.0f)
+        // Register all 100 RMS-calibrated, category-prefixed factory presets from VocoderPresets.h
+        for (const auto& pr : vocpresets::kFactoryPresets)
         {
-            addProgram(name, {
-                vol, (float)mode, mix, makeup,
-                formant, bandW, width, (float)freeze,
-                atk, rel, sib, (float)sibMode,
-                (float)root, (float)chord, fine, detune,
-                (float)wave, pw, sub, noise,
-                depth, tilt, gate, (float)matrix,
-                carDrive, (float)pitchTrk, glide,
-                (float)lfoRate, lfoForm, lfoVib,
-                (float)ensMode, ensMix, ringMix, ringHz,
+            addProgram(pr.name, {
+                pr.vol, (float)pr.mode, pr.mix, pr.makeup,
+                pr.formant, pr.bandW, pr.width, (float)pr.freeze,
+                pr.atk, pr.rel, pr.sib, (float)pr.sibMode,
+                (float)pr.root, (float)pr.chord, pr.fine, pr.detune,
+                (float)pr.wave, pr.pw, pr.sub, pr.noise,
+                pr.depth, pr.tilt, pr.gate, (float)pr.matrix,
+                pr.carDrive, (float)pr.pitchTrk, pr.glide,
+                (float)pr.lfoRate, pr.lfoForm, pr.lfoVib,
+                (float)pr.ensMode, pr.ensMix, pr.ringMix, pr.ringHz,
                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                chopMix, (float)chopRate,
-                (float)prog, (float)progAdv, visorPan
+                pr.chopMix, (float)pr.chopRate,
+                (float)pr.prog, (float)pr.progAdv, pr.visorPan
             });
-        };
-
-        // Core 0..7 (original order preserved for project compatibility)
-        addVocPreset("Init Submix L->R",     0.0f, 0, 100, 6.0f,  0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 25, 0, 48, 3, 0, 25, 0, 50, 30,  5);
-        addVocPreset("Classic Robot (Int)",  0.0f, 2, 100, 5.5f,  0.0f, 1.00f,  40, 0,  3.0f,  45.0f, 30, 0, 48, 0, 0, 20, 0, 50, 40, 10, 115, 1.5f, -58, 0, 25);
-        addVocPreset("Lush Minor Pad",      -1.0f, 2, 100, 5.0f,  2.0f, 1.15f,  85, 0, 15.0f, 180.0f, 20, 0, 48, 5, 0, 35, 3, 50, 25,  5, 100, 0.0f, -60, 0, 10, 0, 35, 0, 0, 0, 2, 60);
-        addVocPreset("Tight Drum Talk",      0.0f, 0, 100, 6.0f,  0.0f, 0.85f,  60, 0,  1.0f,  25.0f, 15, 0, 36, 2, 0, 15, 1, 50, 50,  0, 130, 2.0f, -48, 0, 30);
-        addVocPreset("Monster Bass",        -0.5f, 2, 100, 5.5f, -7.0f, 1.00f,  25, 0,  4.0f,  70.0f, 15, 0, 36, 1, 0, 20, 2, 35, 70,  0, 115, -2.5f, -56, 0, 40);
-        addVocPreset("Chipmunk Choir",      -0.5f, 0, 100, 6.0f,  8.0f, 0.90f,  90, 0,  8.0f,  90.0f, 25, 0, 60, 4, 0, 30, 3, 50, 10,  5, 100, 2.0f, -60, 0, 15, 0, 35, 0, 0, 0, 1, 45);
-        addVocPreset("Whisper Ghost",       -1.0f, 2,  90, 6.0f,  3.0f, 1.30f, 100, 0, 12.0f, 250.0f, 45, 0, 48, 7, 0, 25, 1, 50,  0, 85, 100, 1.0f, -60, 0,  0, 0, 35, 0, 0, 0, 2, 55);
-        addVocPreset("Submix Reverse R->L",  0.0f, 1, 100, 6.0f,  0.0f, 1.00f,  50, 0,  5.0f,  60.0f, 25, 0, 48, 3, 0, 25, 0, 50, 30,  5);
-
-        // External Submix (L->R) vocal, synth & percussion specialties (8..15)
-        addVocPreset("L->R Crisp Pop Vocal", 0.0f, 0, 100, 6.5f,  1.5f, 0.90f,  65, 0,  2.0f,  40.0f, 30, 0, 48, 3, 0, 25, 0, 50, 30,  5, 135, 3.5f, -52, 0, 35);
-        addVocPreset("L->R VP-330 Warm",     0.0f, 0, 100, 5.5f, -1.0f, 1.25f,  65, 0, 10.0f, 110.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,  5, 100, -1.5f, -60, 0, 15, 0, 35, 0, 0, 0, 2, 65);
-        addVocPreset("L->R Daft Funk",       0.0f, 0, 100, 7.5f,  2.0f, 0.75f,  35, 0,  1.5f,  35.0f, 30, 0, 48, 3, 0, 25, 0, 50, 30,  5, 145, 3.0f, -50, 0, 55, 0, 35, 0, 0, 0, 1, 35);
-        addVocPreset("L->R Cylon Centurion", 0.0f, 0, 100, 6.5f, -2.5f, 0.75f,  30, 0,  2.5f,  50.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,  5, 130, 1.0f, -54, 0, 40, 0, 35, 0, 0, 0, 0,  0, 55, 105, 0, 1, 0, 0, 60);
-        addVocPreset("L->R Ethereal Choir", -1.0f, 0, 100, 5.5f,  3.0f, 1.35f, 100, 0, 25.0f, 320.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,  5,  90, 2.0f, -60, 0, 10, 0, 35, 0, 0, 0, 3, 75);
-        addVocPreset("L->R Glassy Metallic",-0.5f, 0, 100, 8.5f,  4.0f, 0.35f,  90, 0,  4.0f, 120.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,  5, 120, 3.0f, -55, 2, 20, 0, 35, 0, 0, 0, 1, 40, 25, 190);
-        addVocPreset("L->R Percussive Chop", 0.0f, 0, 100, 7.0f,  0.0f, 0.80f,  55, 0,  0.5f,  15.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,  5, 150, 2.0f, -42, 0, 35);
-        addVocPreset("L->R Parallel Glue",   0.0f, 0,  55, 6.0f,  2.5f, 1.10f,  80, 0,  5.0f,  75.0f, 15, 0, 48, 3, 0, 25, 0, 50, 30,  5,  95, 2.5f, -58, 0, 20, 0, 35, 0, 0, 0, 1, 45);
-
-        // Internal Carrier: classic vocoders, harmonies & pitch tracking (16..23)
-        addVocPreset("Int: C3 Electro Saw",  0.0f, 2, 100, 6.0f,  0.0f, 0.80f,  20, 0,  2.0f,  35.0f, 30, 0, 48, 0, 0, 12, 0, 50, 35,  8, 130, 2.5f, -55, 0, 30);
-        addVocPreset("Int: A2 Dark Min7",   -1.0f, 2, 100, 5.0f, -1.0f, 1.15f,  85, 0, 12.0f, 160.0f, 20, 0, 45, 5, 0, 40, 3, 50, 30,  5, 100, -1.0f, -60, 0, 15, 0, 35, 0, 0, 0, 2, 60);
-        addVocPreset("Int: F2 Warm Maj7",   -1.0f, 2, 100, 5.0f,  1.0f, 1.20f,  90, 0, 18.0f, 220.0f, 20, 0, 41, 6, 0, 30, 2, 35, 25,  5, 100,  0.5f, -60, 0, 10, 0, 35, 0, 0, 0, 2, 70);
-        addVocPreset("Int: Sing-Along Min",  0.0f, 2, 100, 5.5f,  0.5f, 0.95f,  70, 0,  4.0f,  65.0f, 25, 0, 48, 3, 0, 25, 3, 50, 25,  5, 115,  1.5f, -52, 0, 20, 5, 35, 0, 0, 0, 2, 50);
-        addVocPreset("Int: Auto-Tune Bot",   0.0f, 2, 100, 6.0f,  1.0f, 0.85f,  40, 0,  2.5f,  45.0f, 25, 0, 48, 0, 0, 18, 0, 50, 35,  5, 135,  2.5f, -50, 0, 30, 2, 15, 0, 0, 0, 1, 30);
-        addVocPreset("Int: G3 Bright Major",-1.0f, 2, 100, 5.0f,  2.5f, 1.10f,  95, 0, 10.0f, 140.0f, 25, 0, 55, 4, 0, 35, 3, 50, 15,  5, 100,  2.0f, -60, 0, 10, 0, 35, 0, 0, 0, 2, 65);
-        addVocPreset("Int: Synced Wobble",  -0.5f, 2, 100, 5.5f,  0.0f, 0.85f,  80, 0,  4.0f,  75.0f, 20, 0, 48, 5, 0, 30, 2, 42, 20,  8, 120,  1.0f, -58, 0, 25, 0, 35, 2, 5.5f, 20, 1, 40);
-        addVocPreset("Int: G2 Sub Growl",    0.0f, 2, 100, 6.0f, -5.0f, 0.95f,  15, 0,  3.0f,  50.0f, 15, 0, 43, 0, 0, 15, 2, 30, 90,  5, 125, -3.0f, -54, 0, 45);
-
-        // Creative, Cylon Sci-Fi, FX & reverse submix (24..31)
-        addVocPreset("Int: C4 Angel Voices",-1.0f, 2, 100, 5.0f,  4.5f, 1.15f, 100, 0, 16.0f, 240.0f, 20, 0, 60, 6, 0, 35, 3, 50,  0,  8, 100,  3.0f, -60, 0,  0, 0, 35, 0, 0, 0, 3, 75);
-        addVocPreset("Int: Cylon Commander",-0.5f, 2, 100, 6.0f, -3.5f, 0.72f,  35, 0,  3.0f,  55.0f, 20, 0, 43,10, 0, 20, 4, 48, 60, 10, 135,  1.0f, -54, 0, 45, 0, 35, 0, 0, 0, 0,  0, 65, 95, 0, 1, 0, 0, 70);
-        addVocPreset("Int: Alien Scramble", -0.5f, 2, 100, 7.5f,  2.0f, 0.55f,  95, 0,  5.0f, 110.0f, 20, 0, 48, 9, 0, 30, 5, 58, 20, 15, 125,  2.0f, -58, 3, 20, 0, 35, 3, 4.0f, 25, 1, 45, 35, 160);
-        addVocPreset("Int: Drum Resonator",  0.0f, 2, 100, 7.0f,  0.0f, 0.65f,  70, 0,  0.8f,  30.0f, 15, 0, 38, 3, 0, 22, 0, 50, 40,  0, 140,  1.5f, -45, 0, 35);
-        addVocPreset("Int: Metallic Bell",  -0.5f, 2, 100, 8.5f,  6.0f, 0.30f,  90, 0,  3.0f, 260.0f, 15, 0, 52, 7, 0, 15, 5, 65,  0,  5, 125,  3.0f, -58, 1, 15, 0, 35, 0, 0, 0, 2, 50, 40, 240);
-        addVocPreset("Int: Lo-Fi Radio Bot", 0.0f, 2, 100, 7.5f,  1.5f, 0.55f,  10, 0,  2.5f,  35.0f, 35, 1, 45, 0, 0,  8, 1, 25, 20, 15, 140,  4.0f, -48, 0, 60, 0, 35, 0, 0, 0, 0,  0, 20, 130);
-        addVocPreset("R->L Crisp Pop Vocal", 0.0f, 1, 100, 6.5f,  1.5f, 0.90f,  65, 0,  2.0f,  40.0f, 30, 0, 48, 3, 0, 25, 0, 50, 30,  5, 135,  3.5f, -52, 0, 35);
-        addVocPreset("R->L VP-330 Choir",   -1.0f, 1, 100, 5.5f,  3.0f, 1.35f, 100, 0, 25.0f, 320.0f, 20, 0, 48, 3, 0, 25, 0, 50, 30,  5,  90,  2.0f, -60, 0, 10, 0, 35, 0, 0, 0, 3, 75);
-
-        // v2.0.0 GOAT Showcase Presets (32..39)
-        addVocPreset("Self: Drum Shifter",   0.0f, 3, 100, 6.0f,  3.5f, 0.90f,  70, 0,  1.0f,  35.0f, 20, 0, 48, 3, 0, 25, 0, 50,  0,  0, 135,  2.0f, -54, 0, 35);
-        addVocPreset("Self: Cylon Glitch",   0.0f, 3, 100, 7.0f, -2.0f, 0.65f,  60, 0,  1.5f,  45.0f, 20, 0, 48, 3, 0, 25, 0, 50,  0,  0, 140,  1.5f, -52, 2, 40, 0, 35, 0, 0, 0, 1, 35, 50, 115, 75, 2, 0, 0, 65);
-        addVocPreset("Int: Imogen Diatonic",-1.0f, 2, 100, 5.0f,  1.0f, 1.10f,  95, 0,  8.0f, 140.0f, 20, 0, 48, 4, 0, 30, 3, 50, 20,  5, 105,  1.5f, -54, 0, 15, 5, 30, 0, 0, 0, 2, 65);
-        addVocPreset("Int: Major Choir Trk",-1.0f, 2, 100, 5.0f,  2.0f, 1.15f, 100, 0, 10.0f, 160.0f, 20, 0, 48, 6, 0, 35, 3, 50, 15,  5, 100,  2.0f, -54, 0, 10, 6, 35, 0, 0, 0, 3, 70);
-        addVocPreset("Int: Daft Hard-Sync",  0.0f, 2, 100, 6.0f,  1.5f, 0.80f,  55, 0,  2.0f,  45.0f, 25, 0, 48, 8, 0, 25, 4, 62, 45,  5, 135,  2.5f, -54, 0, 40, 0, 35, 0, 0, 0, 1, 35);
-        addVocPreset("Int: Cyberpunk FM",   -0.5f, 2, 100, 6.0f, -2.5f, 0.72f,  60, 0,  2.5f,  55.0f, 20, 0, 43,10, 0, 25, 5, 55, 55,  8, 135,  2.0f, -54, 0, 35, 0, 35, 0, 0, 0, 1, 30, 35, 105, 0, 1, 0, 0, 55);
-        addVocPreset("Int: Cylon Song Bar", -0.5f, 2, 100, 5.5f,  0.0f, 1.00f,  85, 0,  6.0f, 110.0f, 25, 0, 48, 3, 0, 30, 3, 50, 40,  5, 115,  1.0f, -56, 0, 25, 0, 35, 0, 0, 0, 2, 55, 15, 90, 0, 1, 1, 0, 35);
-        addVocPreset("Int: Phrase Choir",   -1.0f, 2, 100, 5.0f,  1.5f, 1.15f,  95, 0, 10.0f, 180.0f, 20, 0, 48, 8, 0, 35, 2, 42, 45,  5, 105,  1.0f, -48, 0, 15, 0, 35, 0, 0, 0, 3, 65, 0, 85, 0, 1, 8, 3, 0);
+        }
     }
 
     // =========================================================================

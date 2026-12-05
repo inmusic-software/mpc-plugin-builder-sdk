@@ -83,17 +83,17 @@ Stereo Input (L, R)
 ### Workflow A — Polyphonic External Carrier (`L->R` or `R->L` Submix Split)
 1. Put your **Vocal / Drums (Modulator)** on Track 1, pan **hard Left (`L50`)**, and route its **Output** to **Submix 1** *(do not use a Send while leaving Output on Out 1,2)*. Keep stereo reverbs/delays off the vocal track before the submix.
 2. Put your **Synth / Instrument (Carrier)** on Track 2, pan **hard Right (`R50`)**, and route its **Output** to **Submix 1**.
-3. Insert **Vocoder** on **Submix 1** with preset **`Init Submix L->R`** (`Mode = L->R`, `Mix = 100%`).
+3. Insert **Vocoder** on **Submix 1** with preset **`INIT Submix L->R`** (#0) (`Mode = L->R`, `Mix = 100%`).
    - *Tip:* For warm/dark external synths or EPs, raise **`Car Drive`** on `FX & MOD` (Col 4) to excite upper harmonics.
 
 ### Workflow B — Single-Track Zero-MIDI Singing (`Internal` Mode)
 Drop **Vocoder** directly on a single vocal track and choose one of three playstyles:
-- **Diatonic Imogen-Heap Harmonizer:** Load **`Int: Imogen Diatonic`** or **`Int: Major Choir Trk`** (`Pitch Trk = Diat Min` or `Diat Maj`, `Root` = song key). Every note you sing automatically generates in-key diatonic chords!
-- **4-Chord Song Mode (Bar or Phrase):** Load **`Int: Cylon Song Bar`** (`Prog Adv = 1 Bar`) or **`Int: Phrase Choir`** (`Prog Adv = Phrase`). In `Phrase` mode, pausing for ≥120 ms between sung lines automatically advances to the next chord—even with transport stopped!
+- **Diatonic Imogen-Heap Harmonizer:** Load **`HARM Imogen Open Min`** (#38) or **`HARM Major Add9 Choir`** (#39) (`Pitch Trk = Diat Min` or `Diat Maj`, `Root` = song key). Every note you sing automatically generates in-key diatonic chords!
+- **4-Chord Song Mode (Bar or Phrase):** Load **`SONG Cylon Dark Bar`** (#48) (`Prog Adv = 1 Bar`) or **`SONG Blade Run Phrase`** (#55) (`Prog Adv = Phrase`). In `Phrase` mode, pausing for ≥120 ms between sung lines automatically advances to the next chord—even with transport stopped!
 - **Dirty Cyberpunk / Cylon Robot:** Switch `Wave` to **`Sync`** (sweep `Pulse W` for ripping Hard-Sync overtones) or **`FM 2-Op`** (sweep `Pulse W` for metallic FM bite) with `Chord = Phryg`, `Min9`, or `Dim7`.
 
 ### Workflow C — Instant Single-Track Spectral FX (`Self` Mode)
-Drop **Vocoder** on any drum bus, sample chop, or synth track and set `Mode = Self` (try **`Self: Drum Shifter`** or **`Self: Cylon Glitch`**). The track modulates itself after `Car Drive`—giving you instant formant shifting, spectral scrambling, smooth live `Freeze` sustains, `Ring Mod`, `Visor Pan`, and rhythmic `Stutter` without setting up a Submix.
+Drop **Vocoder** on any drum bus, sample chop, or synth track and set `Mode = Self` (try **`DRUM Self Shifter`** #80 or **`SFX Self Cylon Glitch`** #88). The track modulates itself after `Car Drive`—giving you instant formant shifting, spectral scrambling, smooth live `Freeze` sustains, `Ring Mod`, `Visor Pan`, and rhythmic `Stutter` without setting up a Submix.
 
 ---
 
@@ -214,13 +214,22 @@ Hold **SHIFT** and sweep **Knob 2 (`Cylon`)** for instant one-knob Centurion met
 
 ---
 
-## 6. Factory Preset Bank (40 Programs)
+## 6. Factory Preset Bank (100 RMS-Calibrated Programs, 10 Categories)
 
-- **Core (0–7):** `Init Submix L->R`, `Classic Robot (Int)`, `Lush Minor Pad`, `Tight Drum Talk`, `Monster Bass`, `Chipmunk Choir`, `Whisper Ghost`, `Submix Reverse R->L`
-- **External Submix `L->R` (8–15):** `L->R Crisp Pop Vocal`, `L->R VP-330 Warm`, `L->R Daft Funk`, `L->R Cylon Centurion`, `L->R Ethereal Choir`, `L->R Glassy Metallic`, `L->R Percussive Chop`, `L->R Parallel Glue`
-- **Internal Harmonies & Pitch Tracking (16–23):** `Int: C3 Electro Saw`, `Int: A2 Dark Min7`, `Int: F2 Warm Maj7`, `Int: Sing-Along Min` (`Diat Min`), `Int: Auto-Tune Bot`, `Int: G3 Bright Major`, `Int: Synced Wobble`, `Int: G2 Sub Growl`
-- **Sci-Fi, FX & Reverse Submix (24–31):** `Int: C4 Angel Voices`, `Int: Cylon Commander`, `Int: Alien Scramble`, `Int: Drum Resonator`, `Int: Metallic Bell`, `Int: Lo-Fi Radio Bot`, `R->L Crisp Pop Vocal`, `R->L VP-330 Choir`
-- **v2.0.0 Showcase Bank (32–39):** `Self: Drum Shifter`, `Self: Cylon Glitch`, `Int: Imogen Diatonic`, `Int: Major Choir Trk`, `Int: Daft Hard-Sync`, `Int: Cyberpunk FM`, `Int: Cylon Song Bar`, `Int: Phrase Choir`
+All 100 presets use **3–5 letter uppercase category prefixes** and are closed-loop **RMS-calibrated to `-19.5 dBFS`** (99/100 within `±1.0 dB`, `Volume <= 0.0 dB`, peaks `< -0.75 dBFS`) so switching presets live never causes volume spikes.
+
+| Prefix | # | Presets |
+|---|---:|---|
+| **`INIT`** | 0–3 | `INIT Submix L->R`, `INIT Submix R->L`, `INIT Internal Saw`, `INIT Self Mode` |
+| **`VOCAL`** | 4–15 | `VOCAL Crisp Pop L->R`, `VOCAL VP-330 Warm`, `VOCAL Daft Funk`, `VOCAL Ethereal Choir`, `VOCAL Parallel Glue`, `VOCAL Chipmunk Pop`, `VOCAL Talkbox Bite`, `VOCAL Velvet Lounge`, `VOCAL Radio Host`, `VOCAL Deep Baritone`, `VOCAL Crisp R->L`, `VOCAL VP-330 R->L` |
+| **`CYLON`** | 16–25 | `CYLON Centurion L->R`, `CYLON Commander Int`, `CYLON By Your Cmd`, `CYLON Red Visor Scan`, `CYLON Basestar Choir`, `CYLON Raider Drone`, `CYLON Chrome Intercom`, `CYLON Imperious Ldr`, `CYLON Self Armor`, `CYLON Stutter Bot` |
+| **`CHORD`** | 26–37 | `CHORD Classic Robot`, `CHORD Lush Min7 Pad`, `CHORD A2 Dark Min7`, `CHORD F2 Warm Maj7`, `CHORD G3 Bright Maj`, `CHORD C4 Angel Choir`, `CHORD C3 Electro Saw`, `CHORD Blade Min9`, `CHORD D3 Sus4 Float`, `CHORD Dim7 Suspense`, `CHORD Phryg Citadel`, `CHORD Whisper Ghost` |
+| **`HARM`** | 38–47 | `HARM Imogen Open Min`, `HARM Major Add9 Choir`, `HARM Sing-Along Min`, `HARM Gospel Maj Triad`, `HARM Noir Min7 Trk`, `HARM Lush 9th Voice`, `HARM Auto-Tune Bot`, `HARM Free Glide Lead`, `HARM Power 5th Rock`, `HARM Cluster Tension` |
+| **`SONG`** | 48–59 | `SONG Cylon Dark Bar`, `SONG Daft Funk Bar`, `SONG Cyber Phryg Bar`, `SONG Pop Anthem Bar`, `SONG Neo Soul 2-Bar`, `SONG Synthwave Bar`, `SONG Imogen Lift Bar`, `SONG Blade Run Phrase`, `SONG Cylon Phrase`, `SONG Pop Phrase Choir`, `SONG Trance Rise Bar`, `SONG Daft Fast 2-Beat` |
+| **`DIRTY`** | 60–69 | `DIRTY Daft Hard-Sync`, `DIRTY Cyberpunk FM`, `DIRTY Sync Screamer`, `DIRTY FM Clang Choir`, `DIRTY Acid Pulse 18`, `DIRTY Industrial Saw`, `DIRTY Sync Wobble`, `DIRTY FM Sub Shred`, `DIRTY Overdrive L->R`, `DIRTY Self Fuzz Box` |
+| **`BASS`** | 70–77 | `BASS Monster Sub`, `BASS G2 Sub Growl`, `BASS Cyber Demon`, `BASS Reese Vocoder`, `BASS FM Sub Talk`, `BASS Phryg Sub Drone`, `BASS Tracked Oct Sub`, `BASS Self Sub Drop` |
+| **`DRUM`** | 78–87 | `DRUM Tight Talk L->R`, `DRUM Perc Chop L->R`, `DRUM Self Shifter`, `DRUM Self Heavy Pit`, `DRUM Resonator D Min`, `DRUM FM Break Metal`, `DRUM Chord Stepper`, `DRUM Sync Breakbeat`, `DRUM Self Industrial`, `DRUM Stutter Groove` |
+| **`SFX`** | 88–99 | `SFX Self Cylon Glitch`, `SFX Alien Scramble`, `SFX Metallic Bell`, `SFX Synced Wobble`, `SFX Glassy L->R`, `SFX Reverse Spectrum`, `SFX Self Formant LFO`, `SFX 1/32 Laser Chop`, `SFX Triplet Stutter`, `SFX Dalek Transmit`, `SFX Haunted Wind`, `SFX Self Scramble` |
 
 ---
 

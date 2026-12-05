@@ -3,6 +3,7 @@
 Cylon-themed **16-band 4th-order Cytomic TPT SVF Channel Vocoder** built for Akai MPC standalone hardware (MPC OS 3.10.1+) and **MPC Sample** Knob FX (Firmware 1.4.0+).
 
 - **User Manual & Technical Specs:** [`doc/MANUAL.md`](doc/MANUAL.md)
+- **Marp Masterclass Course (32 Slides):** [`doc/COURSE.marp.md`](doc/COURSE.marp.md)
 - **v2.0.0 Killer Features Roadmap:** [`doc/KILLER_FEATURES.md`](doc/KILLER_FEATURES.md)
 - **v1.2.0 Improvements & Macro Architecture:** [`doc/improvementS.md`](doc/improvementS.md)
 - **Core DSP Specification (`SPEC-VOC-001`):** [`doc/SPEC.md`](doc/SPEC.md)
@@ -16,7 +17,7 @@ Cylon-themed **16-band 4th-order Cytomic TPT SVF Channel Vocoder** built for Aka
 - **Dirty Oscillators & Dark Cylon Chords:** `Saw`, `Pulse`, `Saw+Pls`, `Super`, **`Sync`** (Hard-Sync master/slave), and **`FM 2-Op`** (metallic 2-operator FM); 11 chords including **`Min9`**, **`Dim7`**, and **`Phryg`**.
 - **Hardware-Legend DSP Finish:** Band-scaled low-end envelope floors, **Broadband Sub-Oscillator** outside the filter bank, **plosive (`p, b, k`) + sibilance (`s, t, f`)** transient extraction, smooth **45 ms `Freeze` crossfade**, **`180 Hz` HPF** on the VP-330 Ensemble wet return, and tempo-synced stereo **`Visor Pan`** scanning.
 - **8 Animated Cylon Robot Performance Macros (`MACROS` tab):** `CYLON`, `VP CHORUS`, `CLARITY`, `MONSTER`, `ANGEL`, `WOBBLE`, `ALIEN`, and `STUTTER` — bidirectional non-destructive parameter projection with `"VOCB"` chunk persistence and bespoke 22-frame robot animations.
-- **40 Factory Presets & 47 Permanent Parameters** across 4 Cylon-themed tabs (`MACROS`, `VOCODER`, `CARRIER`, `FX & MOD`).
+- **100 RMS-Calibrated Factory Presets & 47 Permanent Parameters** across 10 categories (`INIT`, `VOCAL`, `CYLON`, `CHORD`, `HARM`, `SONG`, `DIRTY`, `BASS`, `DRUM`, `SFX`) and 4 Cylon-themed tabs (`MACROS`, `VOCODER`, `CARRIER`, `FX & MOD`).
 
 ## Quick Install
 

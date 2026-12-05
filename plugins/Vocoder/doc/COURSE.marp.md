@@ -72,21 +72,44 @@ style: |
     border-collapse: collapse;
     font-size: 19px;
     margin-top: 10px;
+    background-color: #1e2026 !important;
+    border: 1px solid #353842 !important;
   }
-  th {
-    background: #262930;
-    color: #ff4750;
+  table thead,
+  table tbody {
+    background-color: #1e2026 !important;
+  }
+  table tr {
+    background-color: #1e2026 !important;
+    border-top: 1px solid #323540 !important;
+  }
+  table tr:nth-child(2n) {
+    background-color: #252830 !important;
+  }
+  table th {
+    background-color: #2c2f38 !important;
+    color: #ff4750 !important;
     text-align: left;
     padding: 8px 10px;
-    border-bottom: 2px solid #ff1e28;
+    border: 1px solid #3a3e4a !important;
+    border-bottom: 2px solid #ff1e28 !important;
   }
-  td {
+  table td {
+    background-color: #1e2026 !important;
     padding: 7px 10px;
-    border-bottom: 1px solid #2b2e36;
-    color: #e2e6ee;
+    border: 1px solid #323540 !important;
+    color: #eef1f6 !important;
   }
-  tr:nth-child(even) td {
-    background: rgba(255, 255, 255, 0.02);
+  table tbody tr:nth-child(even) td {
+    background-color: #252830 !important;
+  }
+  table td strong {
+    color: #ffffff !important;
+  }
+  table td code {
+    background: #14151a !important;
+    color: #ff6b72 !important;
+    border: 1px solid #3a3e4a !important;
   }
   blockquote {
     background: rgba(255, 30, 40, 0.09);
@@ -181,7 +204,7 @@ style: |
 **From First Submix to Cylon Legend**  
 A Complete Hands-On Course for MPC Standalone & MPC Sample
 
-*PhilippeBack · 16-Band TPT SVF · 47 Parameters · 40 Presets · 8 Animated Macros*
+*PhilippeBack · 16-Band TPT SVF · 47 Parameters · 100 RMS-Matched Presets · 8 Animated Macros*
 
 ---
 
@@ -328,7 +351,7 @@ Every vocoder combines **two audio signals**:
 ### Lab 1: Submix `L->R`
 1. **Track 1 (Vocal):** Pan **`L50`**, set **Output** → **`Submix 1`**. Remove any stereo reverb/delay on Track 1!
 2. **Track 2 (Synth):** Load a bright saw pad (e.g. Jura/Hype), pan **`R50`**, set **Output** → **`Submix 1`**.
-3. **Submix 1:** Insert **Vocoder**, pick preset **`Init Submix L->R`**.
+3. **Submix 1:** Insert **Vocoder**, pick preset **`INIT Submix L->R`** (#0).
 4. Play chords on Track 2 while Track 1 sings!
 
 </div>
@@ -336,7 +359,7 @@ Every vocoder combines **two audio signals**:
 
 ### Lab 2: Single-Track `Internal`
 1. Drop **Vocoder** directly on a vocal audio track (Output stays **`Out 1,2`**).
-2. Load preset **`Classic Robot (Int)`** or **`Lush Minor Pad`**.
+2. Load preset **`CHORD Classic Robot`** (#26) or **`CHORD Lush Min7 Pad`** (#27).
 3. Open the **`CARRIER`** tab and dial **`Root`** + **`Chord`** to match your song's key.
 4. Instant robot choir—zero Submix routing!
 
@@ -345,7 +368,7 @@ Every vocoder combines **two audio signals**:
 
 ### Lab 3: `Self` Drum Mangler
 1. Drop **Vocoder** directly on your **Drum Program** or breakbeat track.
-2. Load preset **`Self: Drum Shifter`** (#32) or **`Self: Cylon Glitch`** (#33).
+2. Load preset **`DRUM Self Shifter`** (#80) or **`SFX Self Cylon Glitch`** (#88).
 3. Sweep **`Formant`** (`-5 st` heavy industrial ↔ `+5 st` crisp tight breaks) and toggle **`Freeze`** on snare hits!
 
 </div>
@@ -525,7 +548,7 @@ Why **Diatonic** beats parallel chords: in C Minor, parallel `Minor` chords soun
 
 <div class="lab">
 
-**Try It Now:** Put Vocoder on a vocal track → load **`Int: Imogen Diatonic`** (#34) or **`Int: Major Choir Trk`** (#35) → set **`Root`** to your song's key → sing a melody! Every single note harmonizes cleanly in-key.
+**Try It Now:** Put Vocoder on a vocal track → load **`HARM Imogen Open Min`** (#38) or **`HARM Major Add9 Choir`** (#39) → set **`Root`** to your song's key → sing a melody! Every single note harmonizes cleanly in-key.
 
 </div>
 
@@ -548,12 +571,12 @@ Why **Diatonic** beats parallel chords: in C Minor, parallel `Minor` chords soun
 <div class="cols">
 <div class="lab">
 
-**Lab 5 (Bar-Synced):** Load **`Int: Cylon Song Bar`** (#38), press **PLAY** on your MPC, and sing—the chords change locked to every bar!
+**Lab 5 (Bar-Synced):** Load **`SONG Cylon Dark Bar`** (#48), press **PLAY** on your MPC, and sing—the chords change locked to every bar!
 
 </div>
 <div class="lab">
 
-**Lab 6 (Phrase-Triggered):** Load **`Int: Phrase Choir`** (#39) (`Prog Adv = Phrase`). Sing 4 lines leaving a short breath pause (`≥120 ms`) between lines—it steps chords hands-free even with transport STOPPED!
+**Lab 6 (Phrase-Triggered):** Load **`SONG Blade Run Phrase`** (#55) (`Prog Adv = Phrase`). Sing 4 lines leaving a short breath pause (`≥120 ms`) between lines—it steps chords hands-free even with transport STOPPED!
 
 </div>
 </div>
@@ -686,15 +709,34 @@ Switch to **`MACROS`** during a live set and turn Q-Links directly—no tab divi
 
 ---
 
+# The 100-Preset RMS-Calibrated Bank (10 Categories)
+
+All **100 factory presets** use clean **3–5 letter uppercase prefixes** and are closed-loop **RMS-calibrated to `-19.5 dBFS`** (99/100 within `±1.0 dB`, peaks safely `< -0.75 dBFS`) so you can browse freely live without volume spikes!
+
+| Prefix | Count | Range | What's Inside |
+|---|---:|---|---|
+| **`INIT`** | 4 | `#0–3` | Clean starting templates for `L->R`, `R->L`, `Internal`, and `Self` |
+| **`VOCAL`** | 12 | `#4–15` | External Submix studio voices: Crisp Pop, VP-330 Warm, Daft Funk, Talkbox, Choir, Parallel Glue |
+| **`CYLON`** | 10 | `#16–25` | Centurion metallic voices, `Ring Mod`, `Visor Pan` scanners, Basestar Choir, Raider Drone |
+| **`CHORD`** | 12 | `#26–37` | Classic internal robots, VP-330 pads, `Min9`, `Dim7`, `Phryg`, Angel Choir, Whisper Ghost |
+| **`HARM`** | 10 | `#38–47` | Zero-MIDI **Diatonic Harmonizers** (`Diat Min`/`Diat Maj`): Imogen Open, Gospel, Add9, Auto-Tune Bot |
+| **`SONG`** | 12 | `#48–59` | Zero-MIDI **4-Chord Progression Steppers** (`1 Bar` / `2 Bars` / `2 Beats` & hands-free `Phrase`) |
+| **`DIRTY`** | 10 | `#60–69` | Ripping **Hard-Sync (`Sync`)**, metallic **FM 2-Op**, Acid Pulse 18, Industrial Saw, Self Fuzz |
+| **`BASS`** | 8 | `#70–77` | Phase-pure **Broadband Sub** monsters, `-7..-11 st` growlers, Reese Vocoder, Self Sub Drop |
+| **`DRUM`** | 10 | `#78–87` | Tight drum talkers, `Self` breakbeat shifters, pitched Drum Resonators & Stutter Grooves |
+| **`SFX`** | 12 | `#88–99` | `Self` Cylon Glitch, Alien Scramble, Metallic Bell, `1/32` Laser Chop, Dalek Transmit, Haunted Wind |
+
+---
+
 # 5 Signature Recipes to Dial In (or Load!)
 
 | Sound Goal | Start Preset | Key Tweaks |
 |---|---|---|
-| **1. Daft Punk Funk Talkbox** | `L->R Daft Funk` (#10) or `Int: Daft Hard-Sync` (#36) | `Wave = Sync`, sweep `Pulse W` (`55–75%`), `Band W = 0.75x`, `Car Drive = 45%`, `Depth = 140%` |
-| **2. 1978 BSG Cylon Commander** | `Int: Cylon Commander` (#25) | `Chord = Phryg`, `Formant = -3.5 st`, `Ring Mod = 65% @ 95 Hz`, `Visor Pan = 70%` |
-| **3. Imogen Heap A Cappella** | `Int: Imogen Diatonic` (#34) | `Pitch Trk = Diat Min`, `Root = song key`, `Chord = Major` (open 10th), `Ensemble = Lush (65%)` |
-| **4. Blade Runner Noir Chorus** | `Int: Phrase Choir` (#39) | `Prog = Blade Runner`, `Prog Adv = Phrase`, `Gate = -48 dB`, `Sub = 45%`, pause briefly between lines |
-| **5. Industrial Drum Shredder** | `Self: Cylon Glitch` (#33) | Drop directly on Drum Bus (`Mode = Self`), play **`Freeze`** + **`STUTTER`** live on fills |
+| **1. Daft Punk Funk Talkbox** | `VOCAL Daft Funk` (#6) or `DIRTY Daft Hard-Sync` (#60) | `Wave = Sync`, sweep `Pulse W` (`55–75%`), `Band W = 0.75x`, `Car Drive = 45%`, `Depth = 140%` |
+| **2. 1978 BSG Cylon Commander** | `CYLON Commander Int` (#17) | `Chord = Phryg`, `Formant = -3.5 st`, `Ring Mod = 65% @ 95 Hz`, `Visor Pan = 75%` |
+| **3. Imogen Heap A Cappella** | `HARM Imogen Open Min` (#38) | `Pitch Trk = Diat Min`, `Root = song key`, `Chord = Major` (open 10th), `Ensemble = Lush (65%)` |
+| **4. Blade Runner Noir Chorus** | `SONG Blade Run Phrase` (#55) | `Prog = Blade Runner`, `Prog Adv = Phrase`, `Gate = -48 dB`, `Sub = 45%`, pause briefly between lines |
+| **5. Industrial Drum Shredder** | `SFX Self Cylon Glitch` (#88) | Drop directly on Drum Bus (`Mode = Self`), play **`Freeze`** + **`STUTTER`** live on fills |
 
 ---
 
@@ -731,8 +773,8 @@ On **MPC Sample** (Firmware 1.4.0+), Vocoder gives you 6 immediate hardware cont
 
 # By Your Command.
 
-1. Record an 8-bar vocal hook on **one MPC audio track** using **`Int: Imogen Diatonic`** or **`Int: Phrase Choir`**.
-2. Drop a second instance in **`Self`** mode on your drum bus (`Self: Drum Shifter`).
+1. Record an 8-bar vocal hook on **one MPC audio track** using **`HARM Imogen Open Min`** (#38) or **`SONG Blade Run Phrase`** (#55).
+2. Drop a second instance in **`Self`** mode on your drum bus (**`DRUM Self Shifter`** #80).
 3. Automate **`CYLON`**, **`VP CHORUS`**, and **`STUTTER`** from the **`MACROS`** tab over your chorus transition.
 
 *Full technical specs & 16-band frequency table: `plugins/Vocoder/doc/MANUAL.md`*
