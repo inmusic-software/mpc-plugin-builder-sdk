@@ -2563,7 +2563,8 @@
                 "value": [
                     "L->R",
                     "R->L",
-                    "Internal"
+                    "Internal",
+                    "Self"
                 ]
             },
             {
@@ -2656,7 +2657,10 @@
                     "Major",
                     "Min7",
                     "Maj7",
-                    "Sus4"
+                    "Sus4",
+                    "Min9",
+                    "Dim7",
+                    "Phryg"
                 ]
             },
             {
@@ -2665,7 +2669,9 @@
                     "Saw",
                     "Pulse",
                     "Saw+Pls",
-                    "Super"
+                    "Super",
+                    "Sync",
+                    "FM 2-Op"
                 ]
             },
             {
@@ -2684,7 +2690,9 @@
                     "Free",
                     "Chromatic",
                     "Minor",
-                    "Major"
+                    "Major",
+                    "Diat Min",
+                    "Diat Maj"
                 ]
             },
             {
@@ -2716,6 +2724,31 @@
                     "1/16",
                     "1/8T",
                     "1/32"
+                ]
+            },
+            {
+                "key": "Parameter 44",
+                "value": [
+                    "Off",
+                    "Cylon Dark",
+                    "Daft Funk",
+                    "Cyber Phryg",
+                    "Pop Anthem",
+                    "Neo Soul",
+                    "Synthwave",
+                    "Imogen Lift",
+                    "Blade Runner",
+                    "Trance Rise"
+                ]
+            },
+            {
+                "key": "Parameter 45",
+                "value": [
+                    "1 Bar",
+                    "2 Bars",
+                    "4 Bars",
+                    "Phrase",
+                    "2 Beats"
                 ]
             }
         ],
@@ -3627,8 +3660,8 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
-                                "name": "Car Drive",
-                                "type": "knobUni",
+                                "name": "Prog",
+                                "type": "knobUniMenu",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -3639,7 +3672,7 @@
                                 "map": [
                                     {
                                         "key": "Data",
-                                        "value": "Parameter 24"
+                                        "value": "Parameter 44"
                                     }
                                 ]
                             },
@@ -3714,8 +3747,8 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
-                                "name": "LFO Vib",
-                                "type": "knobUni",
+                                "name": "Prog Adv",
+                                "type": "knobUniMenu",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -3726,7 +3759,7 @@
                                 "map": [
                                     {
                                         "key": "Data",
-                                        "value": "Parameter 29"
+                                        "value": "Parameter 45"
                                     }
                                 ]
                             },
@@ -3862,6 +3895,35 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
+                                "name": "Car Drive",
+                                "type": "knobUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 24"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "983 45 278 107"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
                                 "name": "Tilt",
                                 "type": "knobBi",
                                 "data": {
@@ -3949,6 +4011,35 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
+                                "name": "Visor Pan",
+                                "type": "knobUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 46"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "983 196 278 107"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
                                 "name": "Gate",
                                 "type": "knobUni",
                                 "data": {
@@ -4030,6 +4121,35 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "663 346 278 107"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "LFO Vib",
+                                "type": "knobUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 29"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "983 346 278 107"
                             }
                         },
                         {
@@ -4124,7 +4244,8 @@
                 "qlinkBoundsData": [
                     "13 35 298 579",
                     "333 35 298 579",
-                    "653 35 298 579"
+                    "653 35 298 579",
+                    "973 35 298 428"
                 ]
             }
         ]

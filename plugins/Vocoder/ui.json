@@ -73,12 +73,12 @@
 
         { "param": "Fine",      "widget": "knob", "polarity": "bipolar" },
         { "param": "Sub",       "widget": "fader" },
-        { "param": "Car Drive", "widget": "knob" },
+        { "param": "Prog",      "widget": "knob", "overlay": "menu" },
         "empty",
 
         { "param": "Detune",    "widget": "knob" },
         { "param": "Noise",     "widget": "fader" },
-        { "param": "LFO Vib",   "widget": "knob" },
+        { "param": "Prog Adv",  "widget": "knob", "overlay": "menu" },
         "empty"
       ]
     },
@@ -89,17 +89,17 @@
         { "param": "Depth",     "widget": "knob" },
         { "param": "LFO Rate",  "widget": "knob", "overlay": "menu" },
         { "param": "Ring Mod",  "widget": "fader" },
-        "empty",
+        { "param": "Car Drive", "widget": "knob" },
 
         { "param": "Tilt",      "widget": "knob", "polarity": "bipolar" },
         { "param": "LFO Form",  "widget": "knob", "polarity": "bipolar" },
         { "param": "Ring Hz",   "widget": "knob" },
-        "empty",
+        { "param": "Visor Pan", "widget": "knob" },
 
         { "param": "Gate",      "widget": "knob" },
         { "param": "Ensemble",  "widget": "knob", "overlay": "menu" },
         { "param": "Chop Mix",  "widget": "fader" },
-        "empty",
+        { "param": "LFO Vib",   "widget": "knob" },
 
         { "param": "Matrix",    "widget": "knob", "overlay": "menu" },
         { "param": "Ens Mix",   "widget": "fader" },
