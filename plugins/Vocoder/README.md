@@ -1,44 +1,32 @@
-﻿# Vocoder (PhilippeBack)
+﻿# Vocoder (PhilippeBack) — v1.2.0
 
-Dual-mode **16-band 4th-order Cytomic TPT SVF Channel Vocoder** built for Akai MPC standalone hardware (MPC OS 3.10.1+) and **MPC Sample** Knob FX (Firmware 1.4.0+).
+Cylon-themed **16-band 4th-order Cytomic TPT SVF Channel Vocoder** built for Akai MPC standalone hardware (MPC OS 3.10.1+) and **MPC Sample** Knob FX (Firmware 1.4.0+).
 
-See [`doc/SPEC.md`](doc/SPEC.md) for the full formal DSP, ABI, and verification specification (`SPEC-VOC-001`).
+- **User Manual:** [`doc/MANUAL.md`](doc/MANUAL.md)
+- **v1.2.0 Improvements & Macro Architecture:** [`doc/improvementS.md`](doc/improvementS.md)
+- **Core DSP Specification (`SPEC-VOC-001`):** [`doc/SPEC.md`](doc/SPEC.md)
 
-## How to Use
+## Highlights
 
-### 1. Polyphonic External Carrier (`L->R` or `R->L` Submix Split)
-Because MPC effect slots do not have MIDI or a dedicated sidechain bus, Vocoder uses a clean dual-mono submix split:
-1. Pan your **Modulator** track (vocals, drums, percussion) hard **Left**.
-2. Pan your **Carrier** track (any MPC synth—Jura, Hype, Fabric, or sample) hard **Right**.
-3. Route both tracks to a **Submix** and insert **Vocoder** on that Submix.
-4. Set `Mode` to `L->R` (or `R->L` if you panned them the other way).
-5. Use `Width` to spread alternating odd/even bands into stereo while keeping the bottom 3 bands (`< 250 Hz`) anchored mono (mathematically flat mono collapse).
+- **Dual-Mode Architecture:** `L->R` / `R->L` dual-mono submix split for polyphonic external synth carriers, plus an **Internal 4-Voice Chord Synthesizer** with live monophonic **Vocal Pitch Tracking** (`Off` / `Free` / `Chromatic` / `Minor` / `Major` + `Glide`, no MIDI required).
+- **8 Animated Cylon Robot Performance Macros (`MACROS` tab):** `CYLON`, `VP CHORUS`, `CLARITY`, `MONSTER`, `ANGEL`, `WOBBLE`, `ALIEN`, and `STUTTER` — non-destructive bidirectional parameter projection with `"VOCB"` baseline chunk persistence and 22-frame themed robot animations.
+- **Classic & Sci-Fi FX (`FX & MOD` tab):** Roland VP-330 3-phase BBD stereo **Ensemble Chorus**, 1978 Cylon metallic **Ring Modulator**, tempo-synced rhythmic **Stutter Chopper**, EMS-style 16-band **Routing Matrix**, **Carrier Exciter**, **Envelope Depth/Contrast**, **Spectral Tilt**, **Modulator Noise Gate**, and tempo-synced **Formant/Vibrato LFO**.
+- **32 Factory Presets:** Covering external submix pop/funk/choir/Cylon setups, single-track internal robots, live pitch-tracked singing, and creative drum resonators.
+- **44 Permanent Parameters** across 4 Cylon-themed tabs (`MACROS`, `VOCODER`, `CARRIER`, `FX & MOD`).
 
-### 2. Single-Track Internal Carrier (`Internal` Mode)
-Drop **Vocoder** directly on any vocal, drum, or sample track, switch `Mode` to `Internal`, and play/automate `Root`, `Chord`, `Fine`, and `Detune` from Q-Links or sequencer automation lanes.
+## Quick Install
 
-## Parameters (20 total, 5 Q-Link column groups)
+1. Copy `build/PhilippeBack - VST - Vocoder/` into `VST2 Plugins/` on your MPC drive.
+2. On MPC standalone (OS 3.10.1+): enable **Preferences → Enhancements (Beta) → Enable Enhancements** and **External Plugin Support**, then restart the MPC.
+3. On MPC Sample (Firmware 1.4.0+): enable **MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support**, copy via **SD Card Access** mode, and find Vocoder at the bottom of **FX Select** (Normal Knobs: `Formant` / `Root` / `Mix`; SHIFT Knobs: `Chord` / `Release` / `Mode`).
 
-- **Page 1 — `VOCODER`**
-  - **Col 1 (Output & Route):** `Makeup` (`0..+18 dB`), `Mix` (`0..100 %`), `Volume` (`-60..+6 dB`), `Mode` (`L->R`, `R->L`, `Internal`)
-  - **Col 2 (Filter Bank):** `Formant` (`-12..+12 st`), `Band W` (`0.25..2.50x`), `Width` (`0..100 %`), `Freeze` (`Off`/`On`)
-  - **Col 3 (Envelope & Air):** `Attack` (`0.5..100 ms`), `Release` (`5..1000 ms`), `Sibilance` (`0..100 %`), `Sib Mode` (`Noise`, `Dry HP`)
-- **Page 2 — `CARRIER`**
-  - **Col 1 (Pitch & Chord):** `Root` (`C1..C6`), `Chord` (`Unison`, `Octave`, `5th`, `Minor`, `Major`, `Min7`, `Maj7`, `Sus4`), `Fine` (`-50..+50 ct`), `Detune` (`0..100 %`)
-  - **Col 2 (Oscillator Tone):** `Wave` (`Saw`, `Pulse`, `Saw+Pls`, `Super`), `Pulse W` (`10..90 %`), `Sub` (`0..100 %`), `Noise` (`0..100 %`)
+## Rebuilding Skins & Binaries
 
-## MPC Sample (Knob FX) Mapping
-
-- **Normal Knobs:** `Formant` | `Root` | `Mix`
-- **SHIFT Knobs:** `Chord` | `Release` | `Mode`
-
-On MPC Sample, hold **SHIFT** and turn **Knob 3 (`Mode`)** to `Internal` for instant single-track vocoding.
-
-## Known Platform Notes
-
-- **CPU:** 16-band SoA 4th-order TPT SVF bank (`< 2 KB` L1d working set) with 16-sample control-rate sub-blocks. Well under 3–5% of one ARM core on standalone MPC.
-- **Same-track multi-instance `.xpl` loading (MPC OS 3.10.1):** Built-in programs are isolated per instance, while loading a `.xpl` file from disk on a track with two Vocoder instances applies to both. Use built-in presets or place the second instance on a separate Submix.
-- **Not implemented (by design):** MIDI input (unavailable on MPC effect slots), pitch-tracked carrier, baked WAV modulator.
+```bash
+powershell -ExecutionPolicy Bypass -File plugins/Vocoder/bin/gen_robot_strips.ps1
+python plugins/Vocoder/bin/make_cylon_skin.py
+python tools/build.py plugins/Vocoder
+```
 
 ## Licence
 
