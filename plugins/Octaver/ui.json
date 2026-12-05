@@ -1,0 +1,63 @@
+{
+  "kit": "violet",
+  "qlinkGroups": "rows",
+  "pages": [
+    {
+      "name": "OCTAVER",
+      "controls": [
+        { "param": "Sub -2",    "widget": "fader" },
+        { "param": "Sub -1",    "widget": "fader" },
+        { "param": "Oct +1",    "widget": "fader" },
+        { "param": "Harm",      "widget": "fader" },
+
+        { "param": "Engine",    "widget": "knob", "overlay": "menu" },
+        { "param": "Harm Int",  "widget": "knob", "overlay": "menu" },
+        { "param": "Sub Shape", "widget": "knob" },
+        { "param": "Drive",     "widget": "knob" },
+
+        { "param": "Sub Tone",  "widget": "knob" },
+        { "param": "Hi Tone",   "widget": "knob" },
+        { "param": "Detune",    "widget": "knob" },
+        { "param": "Swell",     "widget": "knob" },
+
+        { "param": "Dry",       "widget": "fader" },
+        { "param": "Mix",       "widget": "fader" },
+        { "param": "Width",     "widget": "knob" },
+        { "param": "Volume",    "widget": "knob", "polarity": "bipolar" }
+      ]
+    },
+    {
+      "name": "SHAPER",
+      "controls": [
+        { "param": "Resonance",  "widget": "knob" },
+        { "param": "Env Filt",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Env Decay",  "widget": "knob" },
+        { "param": "Tilt EQ",    "widget": "knob", "polarity": "bipolar" },
+
+        { "param": "Fuzz Bias",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Fuzz Scoop", "widget": "knob" },
+        { "param": "Gate",       "widget": "knob" },
+        { "param": "Sub Mono",   "widget": "switch" },
+
+        { "param": "Range",      "widget": "knob", "overlay": "menu" },
+        { "param": "Tightness",  "widget": "knob" },
+        { "param": "Glide",      "widget": "knob" },
+        { "param": "Fine Tune",  "widget": "knob", "polarity": "bipolar" }
+      ]
+    },
+    {
+      "name": "MOD & FX",
+      "controls": [
+        { "param": "Mod Mode",  "widget": "knob", "overlay": "menu" },
+        { "param": "Mod Rate",  "widget": "knob" },
+        { "param": "Mod Depth", "widget": "knob" },
+        { "param": "Mod Sync",  "widget": "knob", "overlay": "menu" },
+
+        { "param": "Shimmer",   "widget": "knob" },
+        { "param": "Shim Time", "widget": "knob" },
+        { "param": "Shim Tone", "widget": "knob" },
+        { "param": "Freeze",    "widget": "switch" }
+      ]
+    }
+  ]
+}
