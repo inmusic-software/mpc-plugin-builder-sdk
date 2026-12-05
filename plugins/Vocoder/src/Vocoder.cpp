@@ -96,7 +96,11 @@ enum ParamIndex
     kMacroAngel,        // 0..100 % — High ethereal wide choir
     kMacroWobble,       // 0..100 % — Tempo-synced formant + vibrato motion
     kMacroAlien,        // 0..100 % — EMS spectral scramble + resonant ring
-    kMacroChop,         // 0..100 % — Razor-sharp percussive gating
+    kMacroChop,         // 0..100 % — Tempo-synced rhythmic stutter / chopper gate
+
+    // v1.2.1 Rhythmic Stutter Chopper (42..43, appended cleanly)
+    kChopDepth,         // Tempo-synced stutter gate depth (0..100 %)
+    kChopRate,          // 0: 1/4, 1: 1/8, 2: 1/16, 3: 1/8T, 4: 1/32
 
     kNumParams
 };
@@ -121,6 +125,11 @@ static constexpr ChordDef kChords[8] = {
 // Cycles per beat for kLfoRate (0=Off, 1=1/16, 2=1/8, 3=1/4, 4=1/2, 5=1 Bar, 6=2 Bars)
 static constexpr float kLfoCyclesPerBeat[7] = {
     0.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f
+};
+
+// Cycles per beat for kChopRate (0=1/4, 1=1/8, 2=1/16, 3=1/8T, 4=1/32)
+static constexpr float kChopCyclesPerBeat[5] = {
+    1.0f, 2.0f, 4.0f, 3.0f, 8.0f
 };
 
 // Branchless Pade rational soft clipper (C1 at |x| = 3, unity slope at 0)
@@ -367,6 +376,10 @@ public:
         addParam(mpc::floatParam("macro_alien",    "ALIEN",     0.0f, 100.0f, 0.0f, "%", 0));
         addParam(mpc::floatParam("macro_chop",     "STUTTER",   0.0f, 100.0f, 0.0f, "%", 0));
 
+        // Block 10: Tempo-Synced Rhythmic Stutter Chopper (Params 42..43)
+        addParam(mpc::floatParam ("chop_depth",    "Chop Mix",  0.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::choiceParam("chop_rate",     "Chop Rate", { "1/4", "1/8", "1/16", "1/8T", "1/32" }, 1));
+
         // Initialize shadow baseValues_[] from parameter defaults
         for (int i = 0; i < kNumParams; ++i)
             baseValues_[i] = get(i);
@@ -413,7 +426,8 @@ public:
                 carDrive, (float)pitchTrk, glide,
                 (float)lfoRate, lfoForm, lfoVib,
                 (float)ensMode, ensMix, ringMix, ringHz,
-                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.0f, 1.0f
             });
         };
 
@@ -587,6 +601,9 @@ public:
         smEnsMix_.setTime(15.0f, ctrlRate);
         smRingMix_.setTime(12.0f, ctrlRate);
         smRingHz_.setTime(15.0f, ctrlRate);
+        smChopDepth_.setTime(10.0f, ctrlRate);
+
+        chopGateAlpha_ = 1.0f - std::exp(-1.0f / (0.0025f * sr_));
 
         sibHpf_.set(kSibFreqHz, sr_);
         sibNoiseHpf_.set(7200.0f, sr_);
@@ -646,6 +663,8 @@ public:
         sibNoise_.reseed(0x51B1A4CEu);
         carNoise_.reseed(0xCA771E75u);
         lfoPhase_ = 0.0f;
+        chopPhase_ = 0.0f;
+        chopGateEnv_ = 1.0f;
 
         for (int i = 0; i < 8; ++i)
             osc_[i].resetPhase((float)i * 0.137f);
@@ -673,6 +692,7 @@ public:
         smEnsMix_.snap(get(kEnsembleMix) * 0.01f);
         smRingMix_.snap(get(kRingModMix) * 0.01f);
         smRingHz_.snap(get(kRingModFreq));
+        smChopDepth_.snap(get(kChopDepth) * 0.01f);
 
         activeMode_ = mpc::clamp(getInt(kInputMode), 0, 2);
         modeFade_   = 1.0f;
@@ -729,6 +749,9 @@ public:
             const float carDrive   = smCarDrive_.value();
             const float ensMix     = smEnsMix_.value();
             const float ringMix    = smRingMix_.value();
+            const float chopDepth  = smChopDepth_.value();
+            const float chopInc    = chopPhaseInc_;
+            const float chopDuty   = 0.60f - 0.25f * chopDepth; // Tightens from 60% to 35% pulse width
             const float gateThresh = modGateThresh_;
             const float alphaA     = envAlphaA_;
             const float alphaR     = envAlphaR_;
@@ -910,8 +933,20 @@ public:
                 float wetL = padeSat(makeup * sumL + uSib) * modeFade_;
                 float wetR = padeSat(makeup * sumR + uSib) * modeFade_;
 
-                // SYS-08: Cylon Ring Modulator -> VP-330 3-Phase Ensemble Chorus
+                // SYS-08: Cylon Ring Modulator -> Rhythmic Stutter Chopper -> VP-330 Ensemble Chorus
                 ringMod_.process(wetL, wetR, ringMix);
+
+                if (chopDepth > 1.0e-4f)
+                {
+                    chopPhase_ += chopInc;
+                    if (chopPhase_ >= 1.0f) chopPhase_ -= 1.0f;
+                    const float targetGate = (chopPhase_ < chopDuty) ? 1.0f : 0.0f;
+                    chopGateEnv_ += chopGateAlpha_ * (targetGate - chopGateEnv_);
+                    const float chopGain = (1.0f - chopDepth) + chopDepth * chopGateEnv_;
+                    wetL *= chopGain;
+                    wetR *= chopGain;
+                }
+
                 ensemble_.process(wetL, wetR, ensMode, ensMix);
 
                 outL[idx] = outGain * (dryMix * dryL + mix * wetL);
@@ -1051,6 +1086,14 @@ private:
         else
             setTargetParam(kRingModFreq, baseValues_[kRingModFreq]);
 
+        // Rhythmic Stutter Chopper (STUTTER drives Chop Mix 0->100% and steps Chop Rate 1/8 -> 1/16 -> 1/32)
+        setTargetParam(kChopDepth, baseValues_[kChopDepth] + (100.0f - baseValues_[kChopDepth]) * mChp);
+        float chopRate = baseValues_[kChopRate];
+        if (mChp > 0.70f)      chopRate = 4.0f; // 1/32
+        else if (mChp > 0.35f) chopRate = 2.0f; // 1/16
+        else if (mChp > 0.02f) chopRate = (baseValues_[kChopDepth] > 1.0f) ? baseValues_[kChopRate] : 1.0f; // 1/8
+        setTargetParam(kChopRate, chopRate);
+
         updatingFromMacro_ = false;
     }
 
@@ -1116,6 +1159,12 @@ private:
             case kRingModMix:
                 baseValues_[idx] = mpc::clamp(val - 65.0f * mCyl - 40.0f * mAli, pr.min, pr.max);
                 break;
+            case kChopDepth:
+            {
+                const float d = 1.0f - mChp;
+                baseValues_[idx] = (d > 0.01f) ? mpc::clamp((val - 100.0f * mChp) / d, pr.min, pr.max) : val;
+                break;
+            }
             default:
                 baseValues_[idx] = val;
                 break;
@@ -1150,6 +1199,18 @@ private:
         smEnsMix_.setTarget(get(kEnsembleMix) * 0.01f);     smEnsMix_.process();
         smRingMix_.setTarget(get(kRingModMix) * 0.01f);     smRingMix_.process();
         smRingHz_.setTarget(get(kRingModFreq));             smRingHz_.process();
+        smChopDepth_.setTarget(get(kChopDepth) * 0.01f);    smChopDepth_.process();
+
+        // Update Rhythmic Stutter Chopper phase (tempo-locked when playing)
+        const int chopIdx = mpc::clamp(getInt(kChopRate), 0, 4);
+        const float chopCpb = kChopCyclesPerBeat[chopIdx];
+        const float chopHz  = (float)(bpm / 60.0) * chopCpb;
+        chopPhaseInc_ = chopHz / sr_;
+        if (playing)
+        {
+            const double ccyc = ppqNow * (double)chopCpb;
+            chopPhase_ = (float)(ccyc - std::floor(ccyc));
+        }
 
         // Update Ring Modulator frequency & Modulator Noise Gate threshold
         ringMod_.setFreq(smRingHz_.value(), sr_);
@@ -1373,7 +1434,7 @@ private:
     mpc::dsp::Smoother smOutGain_, smMix_, smMakeup_;
     mpc::dsp::Smoother smFormant_, smBandW_, smWidth_, smSib_;
     mpc::dsp::Smoother smRoot_, smDetune_, smPW_, smSub_, smNoise_;
-    mpc::dsp::Smoother smDepth_, smTilt_, smCarDrive_, smEnsMix_, smRingMix_, smRingHz_;
+    mpc::dsp::Smoother smDepth_, smTilt_, smCarDrive_, smEnsMix_, smRingMix_, smRingHz_, smChopDepth_;
 
     // Cached control-rate values & dirty trackers
     float sr_            = 44100.0f;
@@ -1381,6 +1442,10 @@ private:
     float envAlphaA_     = 0.01f;
     float envAlphaR_     = 0.001f;
     float lfoPhase_      = 0.0f;
+    float chopPhase_     = 0.0f;
+    float chopPhaseInc_  = 0.0f;
+    float chopGateEnv_   = 1.0f;
+    float chopGateAlpha_ = 0.01f;
     float lastBandW_     = -1.0f;
     float lastFormant_   = -999.0f;
     float lastTilt_      = -999.0f;

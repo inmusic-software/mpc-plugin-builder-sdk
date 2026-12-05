@@ -98,12 +98,12 @@
 
         { "param": "Gate",      "widget": "knob" },
         { "param": "Ensemble",  "widget": "knob", "overlay": "menu" },
-        "empty",
+        { "param": "Chop Mix",  "widget": "fader" },
         "empty",
 
         { "param": "Matrix",    "widget": "knob", "overlay": "menu" },
         { "param": "Ens Mix",   "widget": "fader" },
-        "empty",
+        { "param": "Chop Rate", "widget": "knob", "overlay": "menu" },
         "empty"
       ]
     }
