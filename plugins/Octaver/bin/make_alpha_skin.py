@@ -42,6 +42,14 @@ MACRO_YS     = [170, 392]
 MACRO_IMG_SZ = 156
 MACRO_FRAMES = 23
 
+# Inset 4x4 grid for Tabs 2..4 so every control & Q-Link box sits cleanly
+# inside the molded Apollo cream side bezels (Q-Link x=54..1226, y=38..599).
+ALPHA_SLOT_W    = 274
+ALPHA_SLOT_H    = 107
+ALPHA_SLOT_X    = [62, 356, 650, 944]
+ALPHA_SLOT_Y    = [46, 192, 338, 484]
+ALPHA_QLINK_PAD = 8
+
 PAGE_BGS = {
     "MACROS":   "bg_macros.jpg",
     "OCTAVER":  "bg_octaver.jpg",
@@ -124,6 +132,13 @@ def main():
         print("ERROR: %s not found. Run: python tools/build.py plugins/Octaver --target native" % PARAMS_JSON)
         return 1
 
+    # Override gen_ui grid geometry so Tabs 2..4 stay strictly inside the Space: 1999 cream bezels
+    gen_ui.SLOT_W    = ALPHA_SLOT_W
+    gen_ui.SLOT_H    = ALPHA_SLOT_H
+    gen_ui.SLOT_X    = list(ALPHA_SLOT_X)
+    gen_ui.SLOT_Y    = list(ALPHA_SLOT_Y)
+    gen_ui.QLINK_PAD = ALPHA_QLINK_PAD
+
     params = gen_ui.load_params(PARAMS_JSON)
     table  = gen_ui.ParamTable(params)
     pages, _style, knob_image, frames, kit, groups = gen_ui.load_ui(UI_JSON, table)
@@ -159,10 +174,23 @@ def main():
             comp = gen_ui.knob_component(style, overlay, (f, n, sz[0]), n, bipolar=(base == "knobBi"))
         elif base in ("faderUni", "faderBi"):
             f, n, _ = kit_get("fader_h_uni" if base == "faderUni" else "fader_h_bi")
-            comp = gen_ui.fader_component(style, overlay, f, n)
+            # Center 248x36 fader symmetrically inside ALPHA_SLOT_W (274px)
+            children = [
+                gen_ui.focus_child(style),
+                gen_ui.entry("name", "Label", gen_ui.label_data("Name", style["muted"], 24.0), "13 8 135 34", "No", "Show", "Always"),
+                gen_ui.entry("value", "Label", gen_ui.label_data("Value", style["text"], 26.0, "right"), "148 8 113 34", "No", "Show", "Always"),
+                gen_ui.entry("fader", "Knob", gen_ui.knob_filmstrip_data(f, n, "Horizontal"), "13 54 248 36", "No", "Show", "Always"),
+            ]
+            comp = gen_ui.component_definition(gen_ui.control_actions(overlay), children, "00000000")
         elif base == "toggle":
             kit_get("toggle_on"); kit_get("toggle_off")
-            comp = gen_ui.toggle_component(style, overlay)
+            children = [
+                gen_ui.focus_child(style),
+                gen_ui.entry("name", "Label", gen_ui.label_data("Name", style["muted"], 26.0), "14 12 164 36", "No", "Show", "Always"),
+                gen_ui.entry("value", "Label", gen_ui.label_data("Value", style["text"], 30.0), "14 52 164 42", "No", "Show", "Always"),
+                gen_ui.entry("toggle", "Button", gen_ui.button_data("toggle_on.png", "toggle_off.png", 1, 1), "182 20 84 68", "No", "Show", "Always"),
+            ]
+            comp = gen_ui.component_definition(gen_ui.control_actions(overlay, double_click=False), children, "00000000")
         else:
             raise RuntimeError("Unexpected component: %s" % name)
         defs.append((name, comp))

@@ -194,7 +194,7 @@ Write-Host "Wrote bg_macros.jpg"
 # ---------------------------------------------------------------------------
 $consoleSpecs = @(
     @{ file = "bg_octaver.jpg"; src = "moonbase_alpha_console_bg_1796498358925.jpg"; zoom = 1.02; yBias = 0.50; tintAlpha = 35;  rail = "eagle" },
-    @{ file = "bg_shaper.jpg";  src = "moonbase_alpha_console_bg_1796498356697.jpg"; zoom = 1.03; yBias = 0.50; tintAlpha = 30;  rail = "hawk"  },
+    @{ file = "bg_shaper.jpg";  src = "moonbase_alpha_console_bg_1796498356697.jpg"; zoom = 1.05; yBias = 0.50; tintAlpha = 30;  rail = "hawk"  },
     @{ file = "bg_modfx.jpg";   src = "moonbase_alpha_background_1796498357700.jpg"; zoom = 1.02; yBias = 0.58; tintAlpha = 25;  rail = "alpha" }
 )
 

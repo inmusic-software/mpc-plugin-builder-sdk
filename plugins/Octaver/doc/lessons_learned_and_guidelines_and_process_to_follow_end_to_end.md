@@ -147,7 +147,7 @@ Before finalizing a custom skin, inspect `macros_preview.png` **cold** (pretend 
   - Place strictly outside `qlinkBoundsData` (so `validate.py` never flags Q-Link overlap).
   - Set `canHaveFocus: "No"` so Q-Link banking stays locked to the main grid.
   - Attach `Mouse Down -> Show Overlay ("menu overlay")` + `Double Click` + `Enter Pressed`, remapping `Data -> Parameter N`, and ensure `Parameter N` is present in `replacementStrings`.
-- **Visual Inspection Gate:** Always generate a composite `1280×628` `doc/macros_preview.png` and inspect EVERY generated background and preview image visually (`read_file`) to catch text clipping, border collisions, or readability issues before building.
+- **Visual Inspection Gate (ALL Tabs!):** Always generate a composite `1280×628` `doc/macros_preview.png` **and** draw slot + Q-Link rectangle overlays across **every** decorative-bezel console tab (`OCTAVER`, `SHAPER`, `MOD & FX`)! Default `gen_ui` slots (`x=23..1261`, Q-Link `13..1271`) overlap 35–46px decorative side bezels — measure the dark interior pixels and inset `SLOT_X`/`SLOT_W`/`QLINK_PAD` (e.g., `SLOT_W=274`, `SLOT_X=[62,356,650,944]`, Q-Link `x=54..1226`) so every button, knob, fader, and focus box clears every side rail cleanly.
 - **Custom Skin Rebuild Order:** Because `plugins/<Name>/skins/` bypasses `gen_ui.py` during `tools/build.py`, whenever `ui.json` or parameter names/indices change, run:
   1. `python tools/build.py plugins/<Name> --target native` (refreshes `build/params.json`)
   2. `python plugins/<Name>/bin/make_*_skin.py` (rebuilds `skins/TUI.json` + `skins/Q-Links.json` + assets)
