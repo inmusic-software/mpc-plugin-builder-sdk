@@ -103,8 +103,20 @@ enum ParamIndex
     kShimTime,     // Shimmer delay time (20..400 ms)
     kShimTone,     // Shimmer feedback damping LP (800..14000 Hz)
     kFreeze,       // Smooth 45 ms infinite freeze drone (Off/On)
+    // ---- Appended in v1.1.0: 8 Space: 1999 Non-Destructive Macros (36..43) ----
+    kFirstMacro,
+    kMacroSub    = kFirstMacro, // 36: SUB THRUST  (-100..+100%)
+    kMacroUpper,                // 37: EAGLE SHIM  (-100..+100%)
+    kMacroFuzz,                 // 38: REACTOR     (-100..+100%)
+    kMacroFilt,                 // 39: ALPHA WAH   (-100..+100%)
+    kMacroSwell,                // 40: ORBIT SWL   (-100..+100%)
+    kMacroRotary,               // 41: CENTRIFUGE  (-100..+100%)
+    kMacroSpace,                // 42: DEEP SPACE  (-100..+100%)
+    kMacroStasis,               // 43: STASIS      (-100..+100%)
     kNumParams
 };
+
+constexpr int kNumBaseParams = kFirstMacro; // 36 base parameters (0..35)
 
 enum EngineMode { kEngAnalog = 0, kEngPoly = 1, kEngFuzz = 2, kEngHybrid = 3, kEngSynth = 4 };
 enum RangeMode  { kRangeFull = 0, kRangeLow250 = 1, kRangeLow450 = 2, kRangeSplit = 3 };
@@ -170,6 +182,19 @@ public:
         addParam(mpc::logParam   ("shim_time",  "Shim Time",   20.0f, 400.0f, 140.0f,  "ms", 0));
         addParam(mpc::logParam   ("shim_tone",  "Shim Tone",  800.0f, 14000.0f, 5500.0f, "Hz", 0));
         addParam(mpc::boolParam  ("freeze",     "Freeze",     false));
+
+        // Page 1 — MACROS (v1.1.0, appended at indices 36..43 for ABI stability)
+        addParam(mpc::floatParam ("macro_sub",    "SUB -1/-2",  -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_upper",  "OCT +1/HM",  -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_fuzz",   "FUZZ CORE",  -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_filt",   "ENV WAH",    -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_swell",  "PAD SWELL",  -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_rotary", "ROTARY",     -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_space",  "SPACE WID",  -100.0f, 100.0f, 0.0f, "%", 0));
+        addParam(mpc::floatParam ("macro_stasis", "FREEZE PAD", -100.0f, 100.0f, 0.0f, "%", 0));
+
+        // Capture initial baseline before presets load
+        for (int k = 0; k < kNumBaseParams; ++k) baseParams_[k] = get(k);
 
         // Load all 36 categorized factory presets
         for (int i = 0; i < octpresets::kNumFactoryPresets; ++i)
@@ -709,9 +734,69 @@ public:
 
     void parameterChanged(int index, float plainValue) override
     {
+        if (applyingMacros_) return;
+
+        // Preset / state chunk load: record exact clean baseline without triggering macro cascade
+        if (isBulkLoading())
+        {
+            if (index >= 0 && index < kNumBaseParams)
+                baseParams_[index] = plainValue;
+            return;
+        }
+
         // Param 0 (Volume) is nudged on load — strictly side-effect free!
-        (void)index;
-        (void)plainValue;
+        if (index == kVolume)
+        {
+            baseParams_[kVolume] = clamp(plainValue - macroDelta(kVolume), -24.0f, 12.0f);
+            return;
+        }
+
+        // Direct user edit on base parameter: back-solve baseline so returning macros to 0% keeps edit
+        if (index > 0 && index < kNumBaseParams)
+        {
+            baseParams_[index] = clampParam(index, plainValue - macroDelta(index));
+            return;
+        }
+
+        // Macro edit (36..43): apply combined non-destructive delta across baseParams_
+        if (index >= kFirstMacro && index < kNumParams)
+        {
+            applyMacros();
+            if (prepared_) requestDisplayUpdate();
+        }
+    }
+
+    void saveExtraState(std::vector<uint8_t>& out) override
+    {
+        // Magic "OCTB" + uint32 count (36) + 36 IEEE-754 floats (macro baseline)
+        out.clear();
+        out.reserve(8 + kNumBaseParams * 4);
+        const char magic[4] = {'O', 'C', 'T', 'B'};
+        out.insert(out.end(), magic, magic + 4);
+        uint32_t count = (uint32_t)kNumBaseParams;
+        for (int b = 0; b < 4; ++b) out.push_back((uint8_t)((count >> (8 * b)) & 0xFF));
+        for (int k = 0; k < kNumBaseParams; ++k)
+        {
+            uint32_t bits = 0;
+            std::memcpy(&bits, &baseParams_[k], 4);
+            for (int b = 0; b < 4; ++b) out.push_back((uint8_t)((bits >> (8 * b)) & 0xFF));
+        }
+    }
+
+    void loadExtraState(const uint8_t* data, size_t size) override
+    {
+        if (!data || size < 8 || std::memcmp(data, "OCTB", 4) != 0) return;
+        uint32_t count = 0;
+        for (int b = 0; b < 4; ++b) count |= (uint32_t)data[4 + b] << (8 * b);
+        if (count > (uint32_t)kNumBaseParams || size < 8 + (size_t)count * 4) return;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            uint32_t bits = 0;
+            for (int b = 0; b < 4; ++b) bits |= (uint32_t)data[8 + k * 4 + b] << (8 * b);
+            float v = 0.0f;
+            std::memcpy(&v, &bits, 4);
+            if (std::isfinite(v)) baseParams_[k] = clampParam((int)k, v);
+        }
     }
 
 private:
@@ -721,7 +806,7 @@ private:
         info.name         = "Octaver";
         info.vendor       = "PhilippeBack";
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version      = 1000;   // 1.0.0.0
+        info.version      = 1100;   // 1.1.0.0 — Space: 1999 Macros Edition
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -729,7 +814,122 @@ private:
         return info;
     }
 
+    static float clampParam(int idx, float v)
+    {
+        switch (idx)
+        {
+            case kVolume:    return clamp(v, -24.0f, 12.0f);
+            case kSub2:
+            case kSub1:
+            case kOct1:
+            case kHarm:
+            case kSubShape:
+            case kDrive:
+            case kDry:
+            case kMix:
+            case kFuzzScoop:
+            case kTightness:
+            case kModDepth:  return clamp(v, 0.0f, 100.0f);
+            case kSubTone:   return clamp(v, 80.0f, 2500.0f);
+            case kHiTone:    return clamp(v, 800.0f, 16000.0f);
+            case kDetune:    return clamp(v, 0.0f, 50.0f);
+            case kSwell:     return clamp(v, 0.0f, 500.0f);
+            case kWidth:     return clamp(v, 0.0f, 200.0f);
+            case kResonance: return clamp(v, 0.0f, 90.0f);
+            case kEnvFilt:
+            case kFuzzBias:  return clamp(v, -100.0f, 100.0f);
+            case kEnvDecay:  return clamp(v, 20.0f, 600.0f);
+            case kTilt:      return clamp(v, -6.0f, 6.0f);
+            case kGate:      return clamp(v, -80.0f, -20.0f);
+            case kGlide:     return clamp(v, 0.0f, 250.0f);
+            case kFine:      return clamp(v, -50.0f, 50.0f);
+            case kModRate:   return clamp(v, 0.1f, 10.0f);
+            case kShimmer:   return clamp(v, 0.0f, 85.0f);
+            case kShimTime:  return clamp(v, 20.0f, 400.0f);
+            case kShimTone:  return clamp(v, 800.0f, 14000.0f);
+            case kFreeze:
+            case kSubMono:   return v >= 0.5f ? 1.0f : 0.0f;
+            default:         return v;
+        }
+    }
+
+    // Returns additive macro delta for parameter idx based on current macro positions (-1..+1)
+    float macroDelta(int idx) const
+    {
+        const float mSub    = get(kMacroSub)    * 0.01f;
+        const float mUpper  = get(kMacroUpper)  * 0.01f;
+        const float mFuzz   = get(kMacroFuzz)   * 0.01f;
+        const float mFilt   = get(kMacroFilt)   * 0.01f;
+        const float mSwell  = get(kMacroSwell)  * 0.01f;
+        const float mRotary = get(kMacroRotary) * 0.01f;
+        const float mSpace  = get(kMacroSpace)  * 0.01f;
+        const float mStasis = get(kMacroStasis) * 0.01f;
+
+        const float posSub  = mSub  > 0.0f ? mSub  : 0.0f;
+        const float posFuzz = mFuzz > 0.0f ? mFuzz : 0.0f;
+        const float posRot  = mRotary > 0.0f ? mRotary : 0.0f;
+        const float negRot  = mRotary < 0.0f ? -mRotary : 0.0f;
+
+        switch (idx)
+        {
+            // Auto-level compensation when slamming SUB THRUST or REACTOR
+            case kVolume:    return -2.4f * posFuzz - 0.8f * posSub;
+            case kSub2:      return (mSub >= 0.0f ? 55.0f : 70.0f) * mSub;
+            case kSub1:      return (mSub >= 0.0f ? 45.0f : 60.0f) * mSub;
+            case kOct1:      return (mUpper >= 0.0f ? 55.0f : 65.0f) * mUpper;
+            case kHarm:      return (mUpper >= 0.0f ? 50.0f : 65.0f) * mUpper;
+            case kSubShape:  return 30.0f * mSub + (mFuzz >= 0.0f ? 55.0f : 45.0f) * mFuzz;
+            case kDrive:     return (mFuzz >= 0.0f ? 65.0f : 50.0f) * mFuzz + 18.0f * std::max(0.0f, mFilt) + 14.0f * posRot;
+            case kSubTone:   return (mSub >= 0.0f ? -180.0f : -400.0f) * mSub;
+            case kHiTone:    return (mUpper >= 0.0f ? 4500.0f : 3800.0f) * mUpper + (mFilt < 0.0f ? 2500.0f * mFilt : 0.0f);
+            case kDetune:    return 16.0f * std::max(0.0f, mSwell) + 30.0f * mSpace - 20.0f * negRot;
+            case kSwell:     return (mSwell >= 0.0f ? 340.0f : 300.0f) * mSwell + 150.0f * std::max(0.0f, mStasis);
+            case kDry:       return (mSwell >= 0.0f ? -55.0f : -30.0f) * mSwell;
+            case kWidth:     return 55.0f * std::max(0.0f, mUpper) + 55.0f * posRot + (mSpace >= 0.0f ? 85.0f : 95.0f) * mSpace + 50.0f * std::max(0.0f, mStasis);
+            case kResonance: return (mFilt >= 0.0f ? 48.0f : -35.0f) * mFilt;
+            case kEnvFilt:   return 75.0f * mFilt;
+            case kEnvDecay:  return 60.0f * std::max(0.0f, mFilt) + (mSwell < 0.0f ? 70.0f * mSwell : 0.0f);
+            case kTilt:      return -2.5f * mSub + 1.2f * mUpper;
+            case kFuzzBias:  return 45.0f * mFuzz;
+            case kFuzzScoop: return (mFuzz >= 0.0f ? 45.0f : 40.0f) * mFuzz;
+            case kGate:      return mStasis < 0.0f ? -14.0f * mStasis : 0.0f;
+            case kTightness: return -35.0f * mSwell - 25.0f * mSpace - 35.0f * std::min(0.0f, mStasis);
+            case kFine:      return 8.0f * mSpace;
+            case kModRate:   return 4.2f * posRot;
+            case kModDepth:  return (mRotary >= 0.0f ? 78.0f : 70.0f) * mRotary;
+            case kShimmer:   return 45.0f * mUpper + 38.0f * std::max(0.0f, mSwell) + (mSpace >= 0.0f ? 52.0f : 60.0f) * mSpace + (mStasis >= 0.0f ? 45.0f : 65.0f) * mStasis;
+            case kShimTime:  return 110.0f * std::max(0.0f, mSpace);
+            default:         return 0.0f;
+        }
+    }
+
+    void applyMacros()
+    {
+        static const int kTargets[] = {
+            kVolume, kSub2, kSub1, kOct1, kHarm, kSubShape, kDrive,
+            kSubTone, kHiTone, kDetune, kSwell, kDry, kWidth,
+            kResonance, kEnvFilt, kEnvDecay, kTilt, kFuzzBias, kFuzzScoop,
+            kGate, kTightness, kFine, kModRate, kModDepth, kShimmer, kShimTime
+        };
+        applyingMacros_ = true;
+        for (int idx : kTargets)
+        {
+            const float val = clampParam(idx, baseParams_[idx] + macroDelta(idx));
+            set(idx, val);
+        }
+        // STASIS macro latches Freeze > +35%, forces Off < -25%, else baseline
+        const float stasis = get(kMacroStasis);
+        float frz = baseParams_[kFreeze];
+        if (stasis >= 35.0f) frz = 1.0f;
+        else if (stasis <= -25.0f) frz = 0.0f;
+        set(kFreeze, frz);
+        applyingMacros_ = false;
+    }
+
     static constexpr char kUid[5] = "PsPJ";
+
+    float baseParams_[kNumBaseParams] = {};
+    bool  applyingMacros_ = false;
 
     float sr_ = 44100.0f;
     HannLut hann_;

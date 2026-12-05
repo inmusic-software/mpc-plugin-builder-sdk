@@ -110,6 +110,9 @@ class VstHost:
     def set_param_norm(self, idx, norm):
         self.eff.setParameter(self.eff_ptr, idx, ctypes.c_float(norm))
 
+    def get_param_norm(self, idx):
+        return float(self.eff.getParameter(self.eff_ptr, idx))
+
     def process_buffers(self, inL, inR):
         n = len(inL)
         outL = [0.0] * n
@@ -247,6 +250,20 @@ def verify_engines(host):
     rms_db = 20.0 * math.log10(max(math.sqrt(sum(x * x for x in tail) / len(tail)), 1e-10))
     print(f"  Freeze sustain on silence (Dry=0%): {rms_db:+.1f} dBFS (expected > -30 dBFS)")
 
+    # Non-destructive 8-macro round-trip check
+    print("\n=== 2b. Non-Destructive 8-Macro Round-Trip Check ===")
+    host.set_program(0)
+    base_before = [host.get_param_norm(k) for k in range(36)]
+    for m in range(36, 44):
+        host.set_param_norm(m, 1.0)  # +100%
+    moved = sum(1 for k in range(36) if abs(host.get_param_norm(k) - base_before[k]) > 1e-3)
+    for m in range(36, 44):
+        host.set_param_norm(m, 0.0)  # -100%
+    for m in range(36, 44):
+        host.set_param_norm(m, 0.5)  # back to 0%
+    max_err = max(abs(host.get_param_norm(k) - base_before[k]) for k in range(36))
+    print(f"  Macros modulated {moved}/36 base params at +100%; return-to-0% max error = {max_err:.6f} (PASS={max_err < 1e-4})")
+
 
 def measure_presets(host, inL, inR):
     n_prog = host.eff.numPrograms
@@ -301,30 +318,31 @@ def main():
         )
 
         results = measure_presets(host, inL, inR)
-        target_rms = -13.5  # clean pocket just above -14 dBFS dry reference (with headroom!)
+        target_rms = -14.0  # exact unity pocket matching -14.0 dBFS dry input!
 
         print(f"\n=== 3. Preset Loudness Audit ({len(results)} presets, target {target_rms:+.1f} dBFS) ===")
         rms_vals = [r[1] for r in results]
         peak_vals = [r[2] for r in results]
         bad_count = sum(1 for r in results if r[4])
         loud_sil = sum(1 for r in results if r[3] > -90.0)
-        print(f"  Before: min={min(rms_vals):+.2f}, max={max(rms_vals):+.2f}, "
-              f"spread={max(rms_vals)-min(rms_vals):.2f} dB, max_peak={max(peak_vals):+.2f} dBFS, "
-              f"NaNs={bad_count}, noisy_sil={loud_sil}")
+        within_05 = sum(1 for v in rms_vals if abs(v - target_rms) <= 0.5)
+        print(f"  Summary: min={min(rms_vals):+.2f}, max={max(rms_vals):+.2f}, "
+              f"spread={max(rms_vals)-min(rms_vals):.2f} dB, within+-0.5dB={within_05}/{len(rms_vals)}, "
+              f"max_peak={max(peak_vals):+.2f} dBFS, NaNs={bad_count}, noisy_sil={loud_sil}")
 
         new_vols = []
         for (idx, rms_db, peak_db, s_db, bad), m in zip(results, matches):
             name = m.group(2)
             cur_vol = float(m.group(3).rstrip("f"))
             delta = target_rms - rms_db
-            # Cap Volume <= +1.0 dB (and <= 0.0 dB on Program 0 for host_sim cleanliness)
-            cap = 0.0 if idx == 0 else 1.5
-            new_vol = max(-12.0, min(cap, round((cur_vol + delta) * 2.0) / 2.0))
-            # Respect peak safety (keep peak <= -0.8 dBFS)
-            if peak_db + (new_vol - cur_vol) > -0.8:
-                new_vol = max(-12.0, round((cur_vol + (-0.8 - peak_db)) * 2.0) / 2.0)
+            # 0.1 dB resolution (matches Volume 1-decimal display), Program 0 capped <= 0.0 dB
+            cap = 0.0 if idx == 0 else 2.0
+            new_vol = max(-14.0, min(cap, round((cur_vol + delta) * 10.0) / 10.0))
+            # Respect peak safety (keep peak <= -0.9 dBFS)
+            if peak_db + (new_vol - cur_vol) > -0.9:
+                new_vol = max(-14.0, round((cur_vol + (-0.9 - peak_db)) * 10.0) / 10.0)
             new_vols.append(new_vol)
-            flag = "!" if abs(rms_db - target_rms) > 1.2 else " "
+            flag = "!" if abs(rms_db - target_rms) > 0.5 else " "
             print(f"  {flag} #{idx:02d} {name:20s} | RMS {rms_db:+6.2f} | Pk {peak_db:+6.2f} | "
                   f"Sil {s_db:+6.1f} | Vol {cur_vol:+5.1f} -> {new_vol:+5.1f}")
 

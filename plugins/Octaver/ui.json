@@ -1,7 +1,21 @@
 {
-  "kit": "violet",
+  "kit": { "theme": "amber", "accent": "ffff6a1a" },
   "qlinkGroups": "rows",
   "pages": [
+    {
+      "name": "MACROS",
+      "controls": [
+        { "param": "SUB -1/-2",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "OCT +1/HM",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "FUZZ CORE",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "ENV WAH",    "widget": "knob", "polarity": "bipolar" },
+
+        { "param": "PAD SWELL",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "ROTARY",     "widget": "knob", "polarity": "bipolar" },
+        { "param": "SPACE WID",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "FREEZE PAD", "widget": "knob", "polarity": "bipolar" }
+      ]
+    },
     {
       "name": "OCTAVER",
       "controls": [

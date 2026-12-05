@@ -1,7 +1,7 @@
 {
   "name": "Octaver",
   "manufacturer": "PhilippeBack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "format": "vst2",
   "kind": "effect",
   "uid": "PsPJ",
@@ -21,7 +21,7 @@
   ],
   "file32": "VST/octaver-arm32.so",
   "file64": "VST/octaver-arm64.so",
-  "description": "Multi-mode stereo octaver for standalone MPC and MPC Sample: 5 engines (Analog OC-2 divider, Poly POG SOLA shifter, Octavia/Blue Box Fuzz, Hybrid, Tracked PolyBLEP Synth), 4 octave/harmonic voices (-2, -1, +1, Harm), OC-5 frequency Range Split, POG2 Attack Swell, Mu-Tron Envelope Filter, 4-mode Chorus/Leslie Rotary/Vibrato/Tremolo, Octave Shimmer cloud, and seamless Freeze drone.",
+  "description": "Cosmos 1999 Moonbase Alpha multi-mode stereo octaver v1.1.0 for standalone MPC and MPC Sample: 5 engines (Analog OC-2 divider, Poly POG SOLA shifter, Octavia/Blue Box Fuzz, Hybrid, Tracked PolyBLEP Synth), 8 non-destructive animated performance macros, OC-5 Range Split, POG2 Swell, Mu-Tron Env Filter, 4-mode Chorus/Leslie Rotary/Vibrato/Tremolo, Octave Shimmer, and seamless Freeze drone.",
   "author": "PhilippeBack",
   "url": "",
   "license": "MIT"
