@@ -1,0 +1,17 @@
+{
+  "name": "Didje",
+  "manufacturer": "PhilippeBack",
+  "version": "1.4.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Ddj1",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/didje-arm32.so",
+  "file64": "VST/didje-arm64.so",
+  "description": "Aether Edition physical-modeling didgeridoo synthesizer: 48 circular-breathing phrase patterns, OPx4-style Sample Layer (Exciter & Layer routes, 16 WAV slots, One-Shot/Loop/Step-Trig), conical waveguide bore, throat-singing growl, tunable toot, stereo A-E-I-O-U formants, and 96 presets.",
+  "author": "PhilippeBack",
+  "url": "",
+  "license": "MIT"
+}
