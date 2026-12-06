@@ -431,7 +431,7 @@ Why do ordinary octavers turn full chords and drum breaks into mud? Because drop
 
 ![w:960 center](./macros_preview.png)
 
-- **Instant Identity:** Top-left **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** octave scale + top-right **tappable live `ACTIVE ENGINE`** readout (`Hybrid` / `Analog` / `Poly` / `Fuzz` / `Synth`) right beside the Eagle Transporter!
+- **Instant Identity:** Top-left **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** octave scale + top-right **5 backlit direct-tap `ENGINE SELECT` buttons** (`ANA` · `POL` · `FUZ` · `HYBRID` · `SYNTH`) right beside the Eagle Transporter!
 - **Bipolar (`-100%` to `+100%`) & 100% Non-Destructive:** Every preset starts at `0%` (exact frame 11 / 12 o'clock). Sweep wild live, return to `0%` → **`0.000000` error** back to baseline (persisted in `"OCTB"`).
 
 ---

@@ -79,31 +79,26 @@ def alpha_macro_component(idx, style):
     return gen_ui.component_definition(gen_ui.control_actions("knob overlay bipolar"), children, "00000000")
 
 
-def engine_badge_component(style):
-    """Live top-right ENGINE readout on MACROS tab: single-tap opens the MPC Engine menu."""
-    acts = [
-        gen_ui.action("Mouse Down",    "Show Overlay", "Data", "menu overlay"),
-        gen_ui.action("Double Click",  "Show Overlay", "Data", "menu overlay"),
-        gen_ui.action("Enter Pressed", "Show Overlay", "Data", "menu overlay"),
-    ]
-    children = [
-        gen_ui.entry("value", "Label",
-                     gen_ui.label_data("Value", "ffff9438", 32.0, "horizontallyCentred verticallyCentred"),
-                     "0 0 182 54", "No", "Show", "Always"),
-    ]
-    return gen_ui.component_definition(acts, children, "00000000")
+# 5 direct-tap Space: 1999 backlit Engine radio buttons (top-right bay, outside Q-Link rects)
+ENGINE_BUTTONS = [
+    (0, "Engine ANA",    "eng_0_on.png", "eng_0_off.png", "1068 49 60 38"),
+    (1, "Engine POL",    "eng_1_on.png", "eng_1_off.png", "1131 49 60 38"),
+    (2, "Engine FUZ",    "eng_2_on.png", "eng_2_off.png", "1194 49 60 38"),
+    (3, "Engine HYBRID", "eng_3_on.png", "eng_3_off.png", "1068 92 91 38"),
+    (4, "Engine SYNTH",  "eng_4_on.png", "eng_4_off.png", "1163 92 91 38"),
+]
 
 
 def macros_tab_component(page, style, engine_param):
-    children = [
-        # Live interactive ENGINE readout inside top-right Space: 1999 header CRT bay (outside Q-Link rects)
-        gen_ui.entry(
-            "Active Engine", "engineBadge",
-            gen_ui.obj(("version", 1), ("handleName", "Data")),
-            "1070 54 182 54", "No", "Hide", "Always",
+    children = []
+    # 5 native MPC radio Button widgets (baked PNG labels, ZERO sibling Labels, single-tap instant!)
+    for btn_id, bname, on_img, off_img, bbounds in ENGINE_BUTTONS:
+        children.append(gen_ui.entry(
+            bname, "Button",
+            gen_ui.button_data(on_img, off_img, btn_id, 5),
+            bbounds, "Yes", "Hide", "Always",
             remap=[("Data", engine_param.handle)]
-        )
-    ]
+        ))
     for i, ctl in enumerate(page.controls[:8]):
         row, col = divmod(i, 4)
         bounds = "%d %d %d %d" % (MACRO_XS[col], MACRO_YS[row], MACRO_SLOT_W, MACRO_SLOT_H)
@@ -195,10 +190,9 @@ def main():
             raise RuntimeError("Unexpected component: %s" % name)
         defs.append((name, comp))
 
-    # Add the 8 bespoke animated Space: 1999 macro gauges + live ENGINE selector badge
+    # Add the 8 bespoke animated Space: 1999 macro gauges
     for idx in range(8):
         defs.append(("alphaMacro%d" % idx, alpha_macro_component(idx, style)))
-    defs.append(("engineBadge", engine_badge_component(style)))
 
     # Standard overlays
     defs.append(("knob overlay", gen_ui.overlay_component("KnobOverlay", gen_ui.knob_overlay_data(False), style["background"])))

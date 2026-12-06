@@ -95,7 +95,7 @@ Stereo In (L, R) ──► 10 Hz DC Block ──► Dynamics Envelope + Noise Ga
 
 ## 4. The 5 Octaver Engines
 
-Switch engines anytime by tapping the live **`ACTIVE ENGINE`** CRT badge in the top-right corner of Tab 1 (`MACROS`), via `Engine` (Tab 2 `OCTAVER`, Row 2, Col 1), or **SHIFT + Knob 1** on MPC Sample. All five engines are gain-matched so flipping modes live stays smooth.
+Switch engines anytime with a single tap on the **5 backlit `ENGINE SELECT` buttons** (`ANA` / `POL` / `FUZ` / `HYBRID` / `SYNTH`) in the top-right corner of Tab 1 (`MACROS`), via `Engine` (Tab 2 `OCTAVER`, Row 2, Col 1), or **SHIFT + Knob 1** on MPC Sample. All five engines are gain-matched so flipping modes live stays smooth.
 
 | Mode | Inspiration | Best Sources | Signature Character |
 |---|---|---|---|
@@ -107,9 +107,9 @@ Switch engines anytime by tapping the live **`ACTIVE ENGINE`** CRT badge in the 
 
 ---
 
-## 5. Tab 1 — MACROS (8 Moonbase Alpha Performance Controls + Live Engine Selector)
+## 5. Tab 1 — MACROS (8 Moonbase Alpha Performance Controls + 5 Direct-Tap Engine Buttons)
 
-Tab 1 pairs the iconic 1975 Space: 1999 Eagle Transporter viewport with an **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** octave scale placard on the top-left and a **live interactive `ACTIVE ENGINE` CRT readout** on the top-right (tap it anytime to open the 5-engine menu directly from `MACROS`).
+Tab 1 pairs the iconic 1975 Space: 1999 Eagle Transporter viewport with an **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** octave scale placard on the top-left and **5 backlit Moonbase Alpha `ENGINE SELECT` radio buttons** (`ANA` · `POL` · `FUZ` · `HYBRID` · `SYNTH`) on the top-right — single-tap any button to switch engines instantaneously directly from `MACROS`.
 
 All 8 macros on the **MACROS** page (`RowTopDown` Q-Links: Top Row = Q-Links 13–16 / Bank 1, Bottom Row = Q-Links 9–12 / Bank 2) are **bipolar (`-100%` to `+100%`) and 100% non-destructive**:
 

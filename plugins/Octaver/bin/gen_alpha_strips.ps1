@@ -473,7 +473,78 @@ for ($idx = 0; $idx -lt 8; $idx++) {
     Write-Host "Wrote alpha_strip_$idx.png ($SIZE x $($SIZE * $FRAMES))"
 }
 
-# Render full 1280x628 MACROS tab preview (with bg_macros.jpg + all 8 gauges + captions)
+# Generate 10 backlit 1975 Space: 1999 Engine radio keycap PNGs (baked labels, zero sibling Labels!)
+# Row A (3 x 60x38): ANA (0), POL (1), FUZ (2)   |   Row B (2 x 92x38): HYBRID (3), SYNTH (4)
+$engSpecs = @(
+    @{ id = 0; label = "ANA";    w = 60; h = 38; x = 1068; y = 49 },
+    @{ id = 1; label = "POL";    w = 60; h = 38; x = 1131; y = 49 },
+    @{ id = 2; label = "FUZ";    w = 60; h = 38; x = 1194; y = 49 },
+    @{ id = 3; label = "HYBRID"; w = 91; h = 38; x = 1068; y = 92 },
+    @{ id = 4; label = "SYNTH";  w = 91; h = 38; x = 1163; y = 92 }
+)
+
+function New-EngineKeycap([string]$label, [int]$bw, [int]$bh, [bool]$isOn) {
+    $kb = New-Object System.Drawing.Bitmap($bw, $bh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $kg = [System.Drawing.Graphics]::FromImage($kb)
+    $kg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $kg.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $kg.Clear([System.Drawing.Color]::Transparent)
+
+    $kp = New-SquirclePath 1 1 ($bw - 2) ($bh - 2) 6
+    if ($isOn) {
+        $bgBr = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+            (New-Object System.Drawing.PointF(0, 0)),
+            (New-Object System.Drawing.PointF(0, $bh)),
+            $C_ORANGE_HI, $C_ORANGE)
+        $kg.FillPath($bgBr, $kp)
+        $bgBr.Dispose()
+        # Bright glowing yellow top LED strip
+        $ledBr = New-Object System.Drawing.SolidBrush($C_YELLOW_HI)
+        $kg.FillRectangle($ledBr, 6, 4, ($bw - 12), 4)
+        $ledBr.Dispose()
+        $rimPen = New-Object System.Drawing.Pen($C_CREAM_HI, 1.6)
+        $kg.DrawPath($rimPen, $kp)
+        $rimPen.Dispose()
+        $txtCol = $C_OBSID
+    } else {
+        $bgBr = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+            (New-Object System.Drawing.PointF(0, 0)),
+            (New-Object System.Drawing.PointF(0, $bh)),
+            [System.Drawing.Color]::FromArgb(255, 42, 44, 50),
+            [System.Drawing.Color]::FromArgb(255, 25, 26, 30))
+        $kg.FillPath($bgBr, $kp)
+        $bgBr.Dispose()
+        # Dim amber unlit LED strip
+        $ledBr = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 72, 62, 48))
+        $kg.FillRectangle($ledBr, 6, 4, ($bw - 12), 4)
+        $ledBr.Dispose()
+        $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(180, 145, 134, 114), 1.2)
+        $kg.DrawPath($rimPen, $kp)
+        $rimPen.Dispose()
+        $txtCol = $C_CREAM
+    }
+
+    $kf = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)
+    $ksf = New-Object System.Drawing.StringFormat
+    $ksf.Alignment = [System.Drawing.StringAlignment]::Center
+    $ksf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $ktb = New-Object System.Drawing.SolidBrush($txtCol)
+    $kg.DrawString($label, $kf, $ktb, (New-Object System.Drawing.RectangleF(0, 8, $bw, ($bh - 10))), $ksf)
+
+    $kp.Dispose(); $kf.Dispose(); $ksf.Dispose(); $ktb.Dispose(); $kg.Dispose()
+    return $kb
+}
+
+foreach ($es in $engSpecs) {
+    $bOn  = New-EngineKeycap $es.label $es.w $es.h $true
+    $bOff = New-EngineKeycap $es.label $es.w $es.h $false
+    $bOn.Save((Join-Path $OutDir ("eng_{0}_on.png" -f $es.id)),  [System.Drawing.Imaging.ImageFormat]::Png)
+    $bOff.Save((Join-Path $OutDir ("eng_{0}_off.png" -f $es.id)), [System.Drawing.Imaging.ImageFormat]::Png)
+    $bOn.Dispose(); $bOff.Dispose()
+}
+Write-Host "Wrote eng_0..4_on/off.png (5 backlit Space: 1999 Engine buttons)"
+
+# Render full 1280x628 MACROS tab preview (with bg_macros.jpg + 5 Engine buttons + 8 gauges)
 $bgPath = Join-Path $OutDir "bg_macros.jpg"
 if (Test-Path $bgPath) {
     $bgImg = [System.Drawing.Image]::FromFile($bgPath)
@@ -483,25 +554,24 @@ if (Test-Path $bgPath) {
     $pg.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
     $pg.DrawImage($bgImg, 0, 0, 1280, 628)
 
+    # Composite the 5 Engine radio keycaps (showing HYBRID #3 active!)
+    foreach ($es in $engSpecs) {
+        $kFile = if ($es.id -eq 3) { "eng_{0}_on.png" -f $es.id } else { "eng_{0}_off.png" -f $es.id }
+        $kImg = [System.Drawing.Image]::FromFile((Join-Path $OutDir $kFile))
+        $pg.DrawImage($kImg, $es.x, $es.y, $es.w, $es.h)
+        $kImg.Dispose()
+    }
+
     $labels = @("SUB -1/-2", "OCT +1/HM", "FUZZ CORE", "ENV WAH", "PAD SWELL", "ROTARY", "SPACE WID", "FREEZE PAD")
     $demoFrames = @(16, 18, 19, 14, 15, 17, 20, 21) # vivid demo poses
     $slotXs = @(132, 392, 652, 912)
     $slotYs = @(170, 392)
     $fontCap = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
     $fontVal = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)
-    $fontEng = New-Object System.Drawing.Font("Segoe UI", 18, [System.Drawing.FontStyle]::Bold)
     $bCap = New-Object System.Drawing.SolidBrush($C_CREAM_HI)
     $bVal = New-Object System.Drawing.SolidBrush($C_YELLOW)
-    $bEng = New-Object System.Drawing.SolidBrush($C_ORANGE_HI)
     $sf = New-Object System.Drawing.StringFormat
     $sf.Alignment = [System.Drawing.StringAlignment]::Center
-    $sfV = New-Object System.Drawing.StringFormat
-    $sfV.Alignment = [System.Drawing.StringAlignment]::Center
-    $sfV.LineAlignment = [System.Drawing.StringAlignment]::Center
-
-    # Show sample live ENGINE badge readout in top-right CRT window (mirrors TUI engineBadge)
-    $pg.DrawString("Hybrid", $fontEng, $bEng, (New-Object System.Drawing.RectangleF(1070, 54, 182, 54)), $sfV)
-    $fontEng.Dispose(); $bEng.Dispose(); $sfV.Dispose()
 
     for ($idx = 0; $idx -lt 8; $idx++) {
         $r = [int][Math]::Floor($idx / 4)

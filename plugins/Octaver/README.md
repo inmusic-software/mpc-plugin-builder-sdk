@@ -14,8 +14,8 @@ A **5-engine multi-mode octaver effect** with a bespoke **1975 Space: 1999 (Moon
 
 ## Pages & Parameters (44 Parameters, Row Q-Link Groups)
 
-### Page 1 — `MACROS` (8 Animated Moonbase Alpha Performance Gauges + Live Engine Selector)
-Top header displays the **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** pitch scale placard and a **live tappable `ACTIVE ENGINE` display** (tap to switch `Analog` / `Poly` / `Fuzz` / `Hybrid` / `Synth` directly from Tab 1). All 8 macros are **bipolar (`-100%` to `+100%`) and non-destructive** — returning any macro to `0%` restores the exact underlying preset baseline (persisted in projects via `"OCTB"` extra state):
+### Page 1 — `MACROS` (8 Animated Moonbase Alpha Gauges + 5 Direct-Tap Engine Buttons)
+Top header pairs the **`OCTAVER` (`-2 · -1 · 0 · +1 · +5`)** pitch scale placard with **5 backlit Space: 1999 direct-tap `ENGINE SELECT` buttons** (`ANA` · `POL` · `FUZ` · `HYBRID` · `SYNTH`) — single-tap any engine straight from Tab 1. All 8 macros are **bipolar (`-100%` to `+100%`) and non-destructive** — returning any macro to `0%` restores the exact underlying preset baseline (persisted in projects via `"OCTB"` extra state):
 - **Row 1:** `SUB -1/-2` (Eagle booster sub-octave weight & tone), `OCT +1/HM` (upper `+1`/`Harm` & shimmer bloom), `FUZZ CORE` (drive, sub shape, fuzz bias/scoop with auto volume trim), `ENV WAH` (Mu-Tron resonant envelope filter positive/reverse sweep)
 - **Row 2:** `PAD SWELL` (POG2 bowed attack swell vs tight percussive punch), `ROTARY` (Leslie rotary / modulation swirl vs locked steady), `SPACE WID` (widescreen detune, stereo spread & shimmer cloud vs tight mono), `FREEZE PAD` (latches `Freeze` drone above `+35%` + shimmer bloom vs clamped gate)
 

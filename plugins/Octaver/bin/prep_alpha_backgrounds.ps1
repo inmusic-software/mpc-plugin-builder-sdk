@@ -159,22 +159,21 @@ for ($pi = 0; $pi -lt 5; $pi++) {
     $pp.Dispose()
 }
 
-# ---- Top-Right Header Placard: Live Interactive ENGINE Bay ----
+# ---- Top-Right Header Placard: 5 Backlit Space: 1999 Direct-Tap ENGINE Buttons ----
 # Sits cleanly inside the right molded cream header panel (x=1058..1264, y=18..140)
-# Live MPC Parameter 5 ("Engine") value label mounts at x=1066..1256, y=54..116!
+# 5 native MPC radio Buttons mount inside y=48..130 (Row A: ANA/POL/FUZ; Row B: HYBRID/SYNTH)
 $rightBay = New-RoundedPath 1058 18 206 122 12
 $g.FillPath($bHeaderBay, $rightBay)
 $g.DrawPath($pHeaderRim, $rightBay)
 $g.FillRectangle($bYel, 1068, 24, 186, 4)
 
-$g.DrawString("ACTIVE ENGINE", $fSub, $bYel, (New-Object System.Drawing.RectangleF(1062, 33, 198, 16)), $sfC)
-# Recessed inner CRT window where live MPC Label renders Analog/Poly/Fuzz/Hybrid/Synth
-$engScreen = New-RoundedPath 1070 54 182 54 8
+$g.DrawString("ENGINE SELECT", $fSub, $bYel, (New-Object System.Drawing.RectangleF(1062, 30, 198, 16)), $sfC)
+# Recessed dark keycap tray behind the 5 backlit buttons
+$engScreen = New-RoundedPath 1064 45 194 90 8
 $bEngScr = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 11, 12, 15))
-$pEngScr = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(195, 255, 106, 26), 1.6)
+$pEngScr = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(130, 238, 226, 200), 1.2)
 $g.FillPath($bEngScr, $engScreen)
 $g.DrawPath($pEngScr, $engScreen)
-$g.DrawString("TAP TO SWITCH ENGINE", $fSub, $bCrm, (New-Object System.Drawing.RectangleF(1062, 114, 198, 18)), $sfC)
 
 $leftBay.Dispose(); $rightBay.Dispose(); $engScreen.Dispose()
 $bHeaderBay.Dispose(); $pHeaderRim.Dispose(); $pHeaderIn.Dispose()
