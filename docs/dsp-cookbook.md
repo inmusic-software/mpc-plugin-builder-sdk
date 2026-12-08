@@ -214,6 +214,113 @@ Inside `handle()`:
 - 16 controls per page, at most ~4 pages: more than ~50 parameters is hard to use on the
   hardware. Prefer macro parameters to dozens of fine ones.
 
+## 7b. Action buttons that UNDO and REDO can take back
+
+A button that *does* something (Clear, Randomize, Copy A to B) is a parameter, too. The usual way to build one is
+to act when the MPC sets it to 1, then set it back to 0 and report that. That button is invisible to the MPC's UNDO
+and REDO. The MPC records the parameter's value before the tap and the value it reads afterwards, and both are 0,
+so UNDO and REDO send nothing (`host-contract.md`, "Undo and redo"). Undo also never restores what the action
+changed elsewhere. The plugin has to keep its own undo stack.
+
+The way to get the steps back: after acting, don't return to the same 0 every time. Return to one of **three rest
+values** in turn (here 0, 0.25 and 0.4), and remember each step's rest before and after it. UNDO then arrives as a
+set to the top undo step's rest before, and REDO as a set to the top redo step's rest after. Both are values the
+plugin chose, so it can tell them apart from a tap (1.0) and from each other.
+
+Why three: with only two, after one UNDO the top undo step's "before" and the top redo step's "after" can be the
+same value. A set to that value could then be either an UNDO or a REDO.
+
+Rules:
+
+- Use a `floatParam` from 0 to 1, so that 0.25 and 0.4 mean what they say. A `boolParam` stores them too, but
+  `get()` reads them as 0. Leave it automatable (the framework's default): the measurements were made with
+  automatable parameters.
+- In the skin, use a toggle `Button` (`numButtonsInGroup: 1`, `buttonId: 1`): every rest is below 0.5, so the button
+  stays unlit, and a press always sends 1.0. A choice list used as an action can do the same with three rest choices
+  at the end of its list.
+- Report the new rest right after acting (`setNormalised` + `notifyHostParameterChanged`). The MPC reads the
+  value after the gesture; that read is what REDO will send.
+- The value the MPC sends for UNDO or REDO has already been stored when you see it: update `rest_`, don't report it
+  again.
+- The undo stack lives in the plugin. Store in each step whatever is needed to undo the action (what Clear
+  removed), with fixed-size storage if the work happens in `process()`.
+
+```cpp
+class ClearDemo : public mpc::Plugin
+{
+public:
+    ClearDemo() : Plugin(makeInfo())                  // makeInfo(): as in examples/DrumSynth
+    {
+        clear_ = addParam(mpc::floatParam("clear", "Clear", 0.0f, 1.0f, 0.0f));
+    }
+
+    void parameterChanged(int i, float) override
+    {
+        if (i == clear_ && !selfWrite_) pending_.store(getNormalised(i));   // handle it in process()
+    }
+
+    void process(mpc::ProcessContext& ctx) override
+    {
+        float v = pending_.exchange(-1.0f);
+        if (v >= 0.0f) handleClear(v);
+        // ... the audio
+        (void)ctx;
+    }
+
+private:
+    static constexpr float kRest[3] = {0.0f, 0.25f, 0.4f};   // never pressed-looking, never 1.0
+    static constexpr int kMaxSteps = 64;
+    struct Step { int restBefore, restAfter; /* + whatever undoing the action needs */ };
+
+    int clear_ = 0;
+    int rest_ = 0;                                    // the rest the parameter shows now
+    Step undo_[kMaxSteps]; int nUndo_ = 0;            // fixed size: process() must not allocate
+    Step redo_[kMaxSteps]; int nRedo_ = 0;
+    std::atomic<float> pending_{-1.0f};
+    bool selfWrite_ = false;
+
+    static bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+
+    void handleClear(float v)
+    {
+        if (v > 0.9f) {                                              // a tap: act
+            Step s{rest_, (rest_ + 1) % 3};
+            doClear(s);
+            if (nUndo_ == kMaxSteps) { std::copy(undo_ + 1, undo_ + kMaxSteps, undo_); --nUndo_; }
+            undo_[nUndo_++] = s;
+            nRedo_ = 0;
+            setRest(s.restAfter);                                    // what MPC reads as "after"
+        } else if (nUndo_ > 0 && near(v, kRest[undo_[nUndo_ - 1].restBefore])) {   // UNDO
+            Step s = undo_[--nUndo_];
+            undoClear(s);
+            redo_[nRedo_++] = s;
+            rest_ = s.restBefore;                                    // MPC has set it already
+        } else if (nRedo_ > 0 && near(v, kRest[redo_[nRedo_ - 1].restAfter])) {    // REDO
+            Step s = redo_[--nRedo_];
+            doClear(s);
+            undo_[nUndo_++] = s;
+            rest_ = s.restAfter;
+        }
+        // anything else (an echo of a rest, a project load): nothing to do
+    }
+
+    void setRest(int k)
+    {
+        rest_ = k;
+        selfWrite_ = true;
+        setNormalised(clear_, kRest[k]);
+        selfWrite_ = false;
+        notifyHostParameterChanged(clear_);
+    }
+
+    void doClear(Step&) { /* the action; keep in the Step what undoClear needs */ }
+    void undoClear(const Step&) { /* put back what doClear changed */ }
+};
+```
+
+Keep the stack out of the saved state. After a project load the stack is empty, and the plugin ignores a value it
+doesn't recognise, so an UNDO it can't match does nothing harmful.
+
 ## 8. State: programs vs extra state
 
 - **Parameters** are saved automatically (id + plain value) in the chunk the MPC stores in

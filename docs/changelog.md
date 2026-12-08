@@ -6,6 +6,11 @@ All notable changes to the MPC Plugin SDK are recorded here, newest first.
 
 ### Added
 
+- **UNDO and REDO documented** (`docs/host-contract.md`, "Undo and redo"): what the MPC records as a step (taps,
+  drags, Q-Link turns; never values the plugin reports), what UNDO and REDO send (the value before the gesture, and
+  the value read after it), and why an action button that resets to 0 can't be undone. `docs/dsp-cookbook.md`
+  section 7b shows how to make an action button undoable; `docs/troubleshooting.md` has the symptom.
+
 - **`VERSION` file** at the SDK root holding the SDK version. `python tools/build.py --version`
   prints it, and every build logs it, so you can tell which SDK a plugin was built with.
 

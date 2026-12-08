@@ -962,6 +962,9 @@ Semantics: the parameter is quantised into `max(numButtonsInGroup, 2)` steps.
   `buttonId` (a 0-based step index); the button whose `buttonId` matches the
   current step is lit. Combine with a `replacementStrings` entry of N strings
   so the data wheel and Q-Link knob step through the same N choices.
+- **Action button** (Clear, Randomize): a toggle whose parameter the plugin
+  sets back after acting. If it always goes back to 0, the MPC's UNDO and REDO
+  never reach it. `dsp-cookbook.md` section 7b shows how to make it undoable.
 
 Toggle:
 

@@ -387,6 +387,8 @@ public:
     void  set(int i, float plain) { if (i >= 0 && i < numParams()) setNormalised(i, params_[(size_t)i].toNormalised(plain)); }
 
     // Tell the host a parameter moved (e.g. from a MIDI CC). Not from the audio thread if avoidable.
+    // The MPC shows the new value but never records it as an UNDO step. UNDO and REDO set only parameters the user
+    // touched (see docs/host-contract.md, "Undo and redo"; undoable action buttons: docs/dsp-cookbook.md 7b).
     void notifyHostParameterChanged(int i)
     {
         if (host_ && effect_) host_(effect_, audioMasterAutomate, i, 0, nullptr, getNormalised(i));

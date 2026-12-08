@@ -59,6 +59,48 @@ What the host sends, in order, when the user adds the plugin to a track:
 - The host does not use the extended parameter properties (steps, integer ranges); it does not call the text-to-value opcode either. Discrete steps on the MPC's data wheel come from `replacementStrings` in the skin (see `ui-guide.md`).
 - Default values are not read from the plugin; the UI's "reset" uses 0 unless the skin says otherwise. Give your plugin sensible defaults in code and expose built-in programs.
 
+## Undo and redo
+
+The MPC's **UNDO** button, and **REDO** (SHIFT + UNDO), work on the MPC's own undo history. The plugin is never told
+about undo: there is no undo opcode or callback. An UNDO or a REDO reaches the plugin as one ordinary parameter set,
+exactly like a tap on the screen.
+
+This was measured by logging every parameter call on a Force and an MPC Live III running MPC OS 3.10.1. The two
+behave identically.
+
+What becomes one step in the history:
+
+- A touch gesture on a control on the plugin's screen. A tap is one step, and so is a whole drag, even though the
+  drag sends dozens of sets.
+- A Q-Link turn, however many sets it sent.
+
+What does **not** become a step:
+
+- A value the plugin reports itself (`notifyHostParameterChanged()`, the VST call `audioMasterAutomate`). This
+  includes a value the plugin reports from a MIDI CC, a value it sets on a second parameter because of the first,
+  and a value it sets back after acting on a tap.
+
+What UNDO and REDO send:
+
+- **UNDO** sets the gesture's parameter back to the value it had before the gesture, as the MPC knew it. That value
+  may be one the plugin reported. If the parameter already has that value, UNDO sends nothing at all.
+- **REDO** sets the parameter to the value it had once the gesture was over. That is the value the MPC read
+  afterwards, which includes anything the plugin reported in response, not the value the gesture sent. Likewise,
+  REDO sends nothing if the parameter already has that value.
+- Only the gesture's own parameter is set. Other parameters that the plugin changed in response stay as they are.
+
+What this means for your controls:
+
+| Control | UNDO / REDO |
+|---|---|
+| Knob, fader, slider, choice, switch, toggle whose value *is* the state | Works. Nothing to do. |
+| A button that acts (Clear, Randomize, Copy A to B, Next preset) and that the plugin then sets back to 0 | **Does nothing.** The value is 0 before and 0 after, so neither UNDO nor REDO sends anything. |
+| A control whose action changes *other* parameters (Randomize, a preset step, linked controls) | Only the control's own parameter is set back. The other parameters keep their new values. |
+| A parameter the plugin changed itself (MIDI CC, linking, an internal reset) | Not undoable. |
+
+To make an action button undoable, the plugin keeps its own undo stack and recognises UNDO and REDO by the values
+the MPC sends back. See "Action buttons that UNDO and REDO can take back" in `dsp-cookbook.md`.
+
 ## Programs (built-in presets)
 
 - The host selects program 0 after loading and reads every program name. If your plugin reports it cannot name programs by index, the host walks through them by selecting each one in turn, which is slow and audible, so always answer the indexed-name query (the framework does).

@@ -82,5 +82,12 @@ Too much CPU, or a lock/allocation in `process`. Measure in the host simulator, 
 **Audible click when loading or when a project opens**
 The host nudges parameter 0 on every prepare. Make parameter 0 something harmless (master volume is common) and keep `parameterChanged` side-effect free, or smooth the parameter.
 
+**UNDO or REDO does nothing for a button, or undoes only part of an action**
+The MPC's undo history holds taps, drags and Q-Link turns, not the values the plugin reports. UNDO sets the touched
+parameter back to its value before the gesture, and REDO sets it to the value read after the gesture. A button the
+plugin sets back to 0 after acting reads 0 both before and after, so UNDO and REDO send nothing. Parameters the
+action changed besides its own are never restored by the MPC. See "Undo and redo" in `host-contract.md` and section
+7b of `dsp-cookbook.md`.
+
 **The MPC freezes or restarts**
 A crash in your plugin. Remove the folder from the drive to recover, then reproduce in the host simulator with `--block 32` and `--seconds 30`.
