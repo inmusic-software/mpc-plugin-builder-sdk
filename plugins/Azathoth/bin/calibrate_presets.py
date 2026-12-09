@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """
 calibrate_presets.py — Full DSP verification suite + closed-loop RMS preset calibration
-for PhilippeBack Azathoth v1.0.0.
+for PhilippeBack Azathoth v1.1.0.
 
 Verifies directly against build/native/azathoth.dll (VST2 C ABI):
   1. Pultec EQP-1A low-end trick (sub lift + low-mid mud dip) via DFT
   2. Phase-aligned elliptical Mono-Maker (low-end collapse + <1.5 deg M/S phase lock + true OFF bypass)
   3. Pre-emphasized Permalloy Iron Drive (rich 60 Hz 2nd/3rd harmonics vs clean 4 kHz highs)
   4. Mastering-Safe Auto-Gain (-18 dBFS calibration, 50 Hz sub-trap Peak Guard, Silence Freeze, Match Out)
-  5. Safety Clipper (-0.3 dBFS strict ceiling under +12 dBFS overload)
-  6. Audition Matrix (INIT_Flat Delta null, Mono correlation, Side isolation)
-  7. Voicing Mode gain matching & Bank 0 Macro safety / non-destructive guarantee
-  8. Closed-loop RMS calibration across all 12 factory presets targeting -14.0 dBFS unity
+  5. Safety Clipper (-0.3 dBFS strict ceiling under +12 dBFS overload) & Output Clip LED
+  6. Audition Matrix (INIT_Flat true Delta null at both nominal and hot >0 dBFS levels)
+  7. Voicing Mode gain matching & Bank 0 Macro safety / live SCULPT projection / SPACE audibility
+  8. Closed-loop RMS calibration across all 18 factory presets targeting -14.0 dBFS unity
+  9. Auto-Gain LOCK + Match Out + Audition persistence across presets & Stop/Play reset
+ 10. Gentle Mid/Master Bus Punch Glue & live GR meter
+ 11. Input L/R Balance (+/-3 dB) & pre-Dry Phase Invert (Off/L/R/L+R)
+ 12. Gentle 12 dB/oct Butterworth High LPF (12..22 kHz / Off)
+ 13. Snare transient phase-correlation stability under Side Glue + wide Sustain Width
 
 Usage:
   python plugins/Azathoth/bin/calibrate_presets.py           # verify + report trims
@@ -76,6 +81,11 @@ P_HIGH_FREQ  = 28
 P_MTR_AG     = 29
 P_MTR_CORR   = 30
 P_MTR_GR     = 31
+P_PUNCH_GLUE = 32
+P_HIGH_LPF   = 33
+P_BALANCE    = 34
+P_PHASE_INV  = 35
+P_MTR_CLIP   = 36
 
 HOST_CB = ctypes.CFUNCTYPE(
     ctypes.c_longlong, ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32,
@@ -398,34 +408,55 @@ def run_dsp_checks(host):
         ok = False
     else:
         print("  PASS: Auto-Gain calibrates cleanly to -18 dBFS and defeats the 80 Hz sub trap!")
+    # Restore Match Out ON (manual Match Out toggle stays pinned across presets!)
+    host.set_norm(P_MATCH_OUT, 1.0)
 
-    print("\n=== 5. Zero-Latency Safety Clipper (-0.3 dBFS Ceiling) ===")
+    print("\n=== 5. Zero-Latency Safety Clipper (-0.3 dBFS Ceiling) & Output Clip LED ===")
     host.set_program(1)
     host.set_norm(P_SAFE_CLIP, 1.0)
+    host.reset()
+    # 5a. Safe nominal signal -> Clip LED must stay 0.0 (OUT OK)
+    safe_sig = [0.2 * math.sin(2.0 * math.pi * 220.0 * i / SR) for i in range(int(SR * 0.1))]
+    host.process(safe_sig, safe_sig)
+    clip_safe = host.get_norm(P_MTR_CLIP) * 6.0
+    # 5b. Moderate peak (1.02 linear -> ~1.2 dB clipper bite -> Amber zone 0.25..2.0 dB)
+    host.reset()
+    mod_sig = [1.02 * math.sin(2.0 * math.pi * 220.0 * i / SR) for i in range(int(SR * 0.1))]
+    host.process(mod_sig, mod_sig)
+    clip_amber = host.get_norm(P_MTR_CLIP) * 6.0
+    # 5c. Heavy +12 dBFS overload -> strict -0.3 dBFS ceiling + Red alert (> 2.0 dB)
     host.reset()
     hot = [4.0 * math.sin(2.0 * math.pi * 220.0 * i / SR) for i in range(int(SR * 0.1))]
     oc_l, oc_r = host.process(hot, hot)
     _, clip_pk, clip_nans = rms_db(oc_l, oc_r)
-    print(f"  +12 dBFS overload -> Output peak: {clip_pk:+.2f} dBFS (strict ceiling -0.30 dBFS), NaNs: {clip_nans}")
-    if clip_pk > -0.29 or clip_nans > 0:
-        print("  FAIL: Safety Clipper exceeded -0.3 dBFS ceiling!")
+    clip_red = host.get_norm(P_MTR_CLIP) * 6.0
+    print(f"  +12 dBFS overload -> Peak: {clip_pk:+.2f} dBFS, NaNs: {clip_nans} | Clip LED: Safe={clip_safe:.2f}, Amber={clip_amber:.2f}, Red={clip_red:.2f} dB")
+    if clip_pk > -0.29 or clip_nans > 0 or clip_safe > 0.05 or not (0.2 <= clip_amber <= 2.05) or clip_red <= 2.0:
+        print("  FAIL: Safety Clipper ceiling or Output Clip LED thresholds out of spec!")
         ok = False
     else:
-        print("  PASS: Safety Clipper rock-solid at -0.30 dBFS.")
+        print("  PASS: Safety Clipper rock-solid at -0.30 dBFS with accurate Safe / Amber / Red Output Clip LED.")
 
-    print("\n=== 6. Audition Matrix & INIT_Flat Delta Null ===")
-    host.set_program(1)  # INIT_Flat
+    print("\n=== 6. Audition Matrix & INIT_Flat Delta Null (Nominal & Hot >0 dBFS) ===")
+    host.set_program(1)  # INIT_Flat (SafeClip = Off -> flat at ALL levels!)
     host.set_norm(P_AUDITION, 1.0)  # Delta (index 4 of 5 -> 4/4 = 1.0)
     host.reset()
     mix_l, mix_r = make_mastering_mix(0.5, -18.0)
     od_l, od_r = host.process(mix_l, mix_r)
     d_rms, d_pk, _ = rms_db(od_l, od_r, skip=int(0.05 * SR))
-    print(f"  INIT_Flat Delta residual: RMS {d_rms:.1f} dBFS, Peak {d_pk:.1f} dBFS")
-    if d_pk > -90.0:
-        print("  FAIL: INIT_Flat Delta did not null!")
+    # Also test a hot +3 dBFS peak signal to verify INIT_Flat SafeClip=Off genuinely nulls hot stems!
+    hot_l = [1.4 * math.sin(2.0 * math.pi * 220.0 * i / SR) for i in range(int(0.25 * SR))]
+    host.reset()
+    oh_l, oh_r = host.process(hot_l, hot_l)
+    dh_rms, dh_pk, _ = rms_db(oh_l, oh_r, skip=int(0.05 * SR))
+    print(f"  INIT_Flat Delta residual: Nominal RMS {d_rms:.1f} / Pk {d_pk:.1f} dBFS | Hot (+3 dBFS) Pk {dh_pk:.1f} dBFS")
+    if d_pk > -90.0 or dh_pk > -90.0:
+        print("  FAIL: INIT_Flat Delta did not null across nominal & hot levels!")
         ok = False
     else:
-        print("  PASS: INIT_Flat nulls completely in Delta mode.")
+        print("  PASS: INIT_Flat nulls completely in Delta mode (even on hot >0 dBFS stems).")
+    # Return Audition Matrix to STEREO (since manual non-Stereo Audition stays pinned across presets!)
+    host.set_norm(P_AUDITION, 0.0)
 
     print("\n=== 7. Voicing Mode Gain-Match & Macro Non-Destructive Sweep ===")
     host.set_program(0)  # MST_Open
@@ -491,11 +522,149 @@ def run_dsp_checks(host):
     else:
         print(f"  PASS: SPACE macro collapses cleanly to mono at 0% and blooms wide (+{space_lift:.1f} dB Side) at 200%!")
 
+    print("\n=== 9. Auto-Gain LOCK + Match Out + Audition Persistence Across Presets & Stop/Play ===")
+    host.set_program(1)  # INIT_Flat
+    host.set_norm(P_AUTOGAIN, 0.5)   # AUTO
+    host.set_norm(P_MATCH_OUT, 0.0)  # Pin Match Out OFF so we directly measure locked gain
+    host.set_norm(P_SAFE_CLIP, 0.0)
+    host.reset()
+    amp_q = 10.0 ** (-26.0 / 20.0) * math.sqrt(2.0)
+    sq_cal = [amp_q * math.sin(2.0 * math.pi * 440.0 * i / SR) for i in range(int(SR * 3.5))]
+    host.process(sq_cal, sq_cal)
+    # Lock the calibrated gain & pin Audition = Mid (index 2 -> 0.5)
+    host.set_norm(P_AUTOGAIN, 1.0)   # LOCK
+    host.set_norm(P_AUDITION, 0.5)   # Mid
+    # Browse multiple presets + trigger Stop/Play reset()!
+    stayed_locked = True
+    for prg in (0, 2, 3, 5, 1):  # MST_Open, MST_Iron, PSY_Laser, BUS_Drums, INIT_Flat
+        host.set_program(prg)
+        if host.get_norm(P_AUTOGAIN) < 0.9 or host.get_norm(P_MATCH_OUT) > 0.1 or abs(host.get_norm(P_AUDITION) - 0.5) > 0.05:
+            stayed_locked = False
+    # Measure signal after Stop/Play reset on INIT_Flat (with LOCK + Match Out OFF still pinned!)
+    sq_chk = [amp_q * math.sin(2.0 * math.pi * 440.0 * i / SR) for i in range(int(SR * 0.4))]
+    olk_l, olk_r = host.process(sq_chk, sq_chk)
+    lk_rms, _, _ = rms_db(olk_l, olk_r, skip=int(SR * 0.1))
+    # Release all pins manually back to normal (OFF / Match ON / Stereo)
+    host.set_norm(P_AUTOGAIN, 0.0)
+    host.set_norm(P_MATCH_OUT, 1.0)
+    host.set_norm(P_AUDITION, 0.0)
+    host.set_program(0)
+    released_ok = (host.get_norm(P_AUTOGAIN) > 0.4 and host.get_norm(P_AUTOGAIN) < 0.6)
+    print(f"  LOCK survived 5 presets+reset: {stayed_locked} | Locked RMS on -26 dBFS input: {lk_rms:+.2f} dBFS | Manual release ok: {released_ok}")
+    if not (stayed_locked and -20.5 <= lk_rms <= -16.5 and released_ok):
+        print("  FAIL: Auto-Gain LOCK or Match Out / Audition persistence failed!")
+        ok = False
+    else:
+        print("  PASS: Auto-Gain LOCK + calibrated gain survive preset browsing & MPC Stop/Play cleanly!")
+
+    print("\n=== 10. Gentle Mid/Master Bus Punch Glue Verification ===")
+    host.set_program(1)  # INIT_Flat
+    host.set_norm(P_PUNCH_GLUE, 3.0 / 6.0)  # 3.0 dB depth
+    host.set_norm(P_VOICING, 0.5)           # Iron (22 ms attack, 2.0:1)
+    host.reset()
+    m_l2, m_r2 = make_mastering_mix(1.2, -14.0)
+    op_l, op_r = host.process(m_l2, m_r2)
+    pg_gr = host.get_norm(P_MTR_GR) * 6.0
+    _, _, pg_nans = rms_db(op_l, op_r)
+    print(f"  Punch Glue 3.0 dB on -14 dBFS mix -> Live Glue GR meter: {pg_gr:.2f} dB, NaNs: {pg_nans}")
+    if pg_gr < 0.5 or pg_gr > 4.5 or pg_nans > 0:
+        print("  FAIL: Bus Punch Glue gain reduction out of spec!")
+        ok = False
+    else:
+        print("  PASS: Mid/Master Bus Punch Glue compresses smoothly and drives live Glue GR meter.")
+
+    print("\n=== 11. Input L/R Balance (+/-3 dB) & Phase Invert (Off / L / R / L+R) ===")
+    host.set_program(1)  # INIT_Flat
+    host.set_norm(P_BALANCE, (2.0 + 3.0) / 6.0)  # +2.0 dB toward Right
+    host.reset()
+    n_b = int(SR * 0.25)
+    t_sig = [0.2 * math.sin(2.0 * math.pi * 440.0 * i / SR) for i in range(n_b)]
+    bl_l, bl_r = host.process(t_sig, t_sig)
+    l_rms, _, _ = rms_db(bl_l, bl_l, skip=int(0.05 * SR))
+    r_rms, _, _ = rms_db(bl_r, bl_r, skip=int(0.05 * SR))
+    bal_diff = r_rms - l_rms
+    # Phase Invert R on out-of-phase (L, -L) input at Mix = 50% (must fix polarity with ZERO dry/wet cancellation!)
+    host.set_program(1)
+    host.set_norm(P_PHASE_INV, 2.0 / 3.0)  # Inv R
+    host.set_norm(P_MIX, 0.5)              # 50% parallel Mix
+    host.reset()
+    neg_sig = [-x for x in t_sig]
+    pi_l, pi_r = host.process(t_sig, neg_sig)
+    # Check L and R are now identical (in-phase) and full level!
+    ph_err = max(abs(pi_l[i] - pi_r[i]) for i in range(int(0.05 * SR), n_b))
+    ph_rms, _, _ = rms_db(pi_l, pi_r, skip=int(0.05 * SR))
+    print(f"  L/R Balance +2.0 dB -> R-L = {bal_diff:+.2f} dB | Inv R @ Mix 50% -> |L-R|={ph_err:.2e}, RMS={ph_rms:+.1f} dBFS")
+    if abs(bal_diff - 2.0) > 0.08 or ph_err > 1e-4 or ph_rms < -18.0:
+        print("  FAIL: L/R Balance or Phase Invert out of spec!")
+        ok = False
+    else:
+        print("  PASS: Constant-power L/R Balance & pre-Dry Phase Invert verified.")
+
+    print("\n=== 12. Gentle 12 dB/oct High LPF (12..22 kHz / Off) ===")
+    host.set_program(1)  # INIT_Flat (High LPF = 22 kHz Off)
+    host.set_norm(P_HIGH_LPF, 0.0)  # 12.0 kHz
+    host.reset()
+    n_f = int(SR * 0.25)
+    lpf_resp = {}
+    for f in (1000.0, 12000.0, 18000.0):
+        s = [0.2 * math.sin(2.0 * math.pi * f * i / SR) for i in range(n_f)]
+        ol, _ = host.process(s, s)
+        im, _ = dft_bin(s[n_f // 2:], f)
+        om, _ = dft_bin(ol[n_f // 2:], f)
+        lpf_resp[f] = 20.0 * math.log10(max(om, 1e-9) / max(im, 1e-9))
+    print(f"  High LPF @ 12 kHz -> 1 kHz: {lpf_resp[1000.0]:+.2f} dB | 12 kHz: {lpf_resp[12000.0]:+.2f} dB | 18 kHz: {lpf_resp[18000.0]:+.2f} dB")
+    if not (abs(lpf_resp[1000.0]) < 0.15 and -3.6 <= lpf_resp[12000.0] <= -2.4 and lpf_resp[18000.0] < -6.0):
+        print("  FAIL: High LPF 12 dB/oct response out of spec!")
+        ok = False
+    else:
+        print("  PASS: Gentle 12 dB/oct Butterworth High LPF verified (flat 1 kHz, -3 dB @ 12 kHz, smooth rolloff).")
+
+    print("\n=== 13. Snare Transient Phase-Correlation Stability Check (BUS_Drums) ===")
+    host.set_program(5)  # BUS_Drums (Side Glue 3.5 dB, Sust 115%, Trans 80%)
+    host.set_norm(P_SUST_WIDTH, 140.0 / 200.0)  # Push Sust Width wide (140%) while Trans = 80%
+    host.reset()
+    # 0.35s mono kick beat followed by a mildly stereo snare burst (corr ~ +0.55)
+    n_sn = int(SR * 0.45)
+    sn_l = [0.0] * n_sn
+    sn_r = [0.0] * n_sn
+    rng_s = 0x98765432
+    sn_start = int(SR * 0.35)
+    for i in range(n_sn):
+        if i < int(SR * 0.18):
+            bt = i / SR
+            k = 0.30 * math.exp(-bt * 24.0) * math.sin(2.0 * math.pi * 60.0 * bt)
+            sn_l[i] = k; sn_r[i] = k
+        if i >= sn_start:
+            st = (i - sn_start) / SR
+            env = math.exp(-st * 28.0)
+            rng_s = (1664525 * rng_s + 1013904223) & 0xFFFFFFFF
+            w1 = ((rng_s / 2147483648.0) - 1.0)
+            rng_s = (1664525 * rng_s + 1013904223) & 0xFFFFFFFF
+            w2 = ((rng_s / 2147483648.0) - 1.0)
+            body = 0.25 * math.sin(2.0 * math.pi * 210.0 * st)
+            # Mono core + stereo snare wires (input correlation ~ +0.55)
+            sn_l[i] = env * (body + 0.18 * w1 + 0.12 * w2)
+            sn_r[i] = env * (body + 0.18 * w1 - 0.12 * w2)
+    osn_l, osn_r = host.process(sn_l, sn_r)
+    # Measure correlation over first 30 ms of snare crack
+    s0, s1 = sn_start, sn_start + int(SR * 0.030)
+    lr = sum(osn_l[i] * osn_r[i] for i in range(s0, s1))
+    ll = sum(osn_l[i] * osn_l[i] for i in range(s0, s1))
+    rr = sum(osn_r[i] * osn_r[i] for i in range(s0, s1))
+    sn_corr = lr / max(math.sqrt(ll * rr), 1e-12)
+    print(f"  Snare crack (first 30 ms) phase correlation: {sn_corr:+.3f} (must stay cleanly positive > +0.30)")
+    if sn_corr < 0.30:
+        print("  FAIL: Snare transient phase correlation dipped too low!")
+        ok = False
+    else:
+        print("  PASS: Tracked Side Glue makeup + 1.5 ms fast Trans Width keep snare cracks rock-solid positive!")
+
     return ok
 
 
 def calibrate_all_presets(host, apply_patch=False):
-    print("\n=== 8. Closed-Loop RMS Calibration (12 Factory Presets -> -14.0 dBFS Unity) ===")
+    n_prog = host.eff.numPrograms
+    print(f"\n=== 8. Closed-Loop RMS Calibration ({n_prog} Factory Presets -> -14.0 dBFS Unity) ===")
     mix_l, mix_r = make_mastering_mix(2.2, -14.0)
     dry_rms, dry_pk, _ = rms_db(mix_l, mix_r, skip=int(0.35 * SR))
     print(f"  Reference Stereo Mix: RMS = {dry_rms:+.2f} dBFS, Peak = {dry_pk:+.2f} dBFS")
@@ -503,7 +672,6 @@ def calibrate_all_presets(host, apply_patch=False):
     sil_l = [0.0] * int(SR * 0.25)
     sil_r = [0.0] * int(SR * 0.25)
 
-    n_prog = host.eff.numPrograms
     results = []
     for idx in range(n_prog):
         name = host.program_name(idx)

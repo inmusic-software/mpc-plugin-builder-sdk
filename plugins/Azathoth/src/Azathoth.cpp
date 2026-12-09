@@ -6,36 +6,45 @@
 // Signal Flow:
 //   Stereo In (L, R)
 //     |
+//     v
+//   [0. Input Conditioning] (L/R Balance +/-3 dB constant-power trim + Phase Invert Off/L/R/L+R)
+//     |
 //     +---> [Dry Tap] ----------------------------------------------------------------+
 //     |                                                                               |
 //     v                                                                               |
 //   [1. Mastering-Safe Input Auto-Gain] (OFF / AUTO / LOCK, -18 dBFS RMS target,      |
 //       30 Hz detector HPF, -1.0 dBFS True-Peak Guard, -48 dBFS Silence Freeze,       |
-//       drives 7-LED Calibration Bar + Status LED + Red Clip Override)                |
+//       persistent LOCK across presets & Stop/Play, drives 7-LED Calibration Bar)     |
 //     |                                                                               |
 //     v                                                                               |
 //   [2. Pultec EQP-1A + MEQ-5 Hybrid EQ] (Independent EQP Active bypass)              |
-//       Sub HPF (20..120 Hz, 20 Hz = hard bypass) -> Low Boost/Atten Pultec Trick ->  |
-//       MEQ-5 Proportional-Q Mid Sculpt -> High Boost (variable Q) + High Atten Shelf |
+//       Sub HPF (20..120 Hz, 20 Hz = hard bypass) -> High LPF (12..22 kHz, 22k = Off) |
+//       -> Low Boost/Atten Pultec Trick -> MEQ-5 Mid Sculpt -> High Boost/Atten       |
 //     |                                                                               |
 //     v                                                                               |
-//   [3. Pre-Emphasized Permalloy Iron Drive] (140 Hz low-shelf Pre-Emphasis ->        |
+//   [3. Pre-Emphasized Permalloy Iron Drive] (105 Hz low-shelf Pre-Emphasis ->        |
 //       1st-order ADAA asymmetric soft-clipper -> Inverse De-Emphasis + 12 Hz DC Blk  |
 //       + Auto-Gain Linked Push compensation)                                         |
 //     |                                                                               |
 //     v                                                                               |
-//   [4. Zero-Phase M/S Mastering Enhancer] (Independent Enh Active bypass)            |
-//       M/S Split -> Phase-Aligned Elliptical Mono-Maker (20 Hz = hard bypass,        |
-//       exact 0.0 deg Mid APF / Side LR2 HPF) -> Side Glue Compressor (GR Meter) ->   |
-//       Dynamic Air De-Harshing Shelf -> Slew-Limited Transient/Sustain Width -> Decode
+//   [4a. Zero-Phase M/S Mastering Enhancer] (Independent Enh Active bypass)           |
+//        M/S Split -> Side Glue (tracked makeup, zero snare pre-boost) ->             |
+//        Dynamic Air De-Harshing Shelf -> Fast-Attack Trans/Sust Width -> Decode      |
+//     |                                                                               |
+//     v                                                                               |
+//   [4b. Mid/Master Bus Punch Glue] (True hard bypass at 0.0 dB; 90 Hz SC HPF,        |
+//        15..30 ms slow attack, SSL-style dual Auto-Release, 1.6..2.2:1 soft knee)    |
 //     |                                                                               |
 //     +---> [Optional Matched Output (1 / AutoGain)] ---> [Dry/Wet Mix] <-------------+
+//                                                              |
+//                                                              v
+//                                    [Phase-Aligned Elliptical Mono-Maker (post-Mix)]
 //                                                              |
 //                                                              v
 //                                                  [Output Trim (Param 0)]
 //                                                              |
 //                                                              v
-//                                             [Zero-Latency -0.3 dBFS Safety Clipper]
+//                                   [Zero-Latency -0.3 dBFS Safety Clipper + Clip LED]
 //                                                              |
 //                                                              v
 //                                      [Audition Matrix: ST / MONO / MID / SIDE / DELTA]
@@ -53,6 +62,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -60,7 +70,7 @@ using namespace mpc::dsp;
 using namespace azdsp;
 
 // ---------------------------------------------------------------------------
-// PERMANENT Parameter Indices (0..31)
+// PERMANENT Parameter Indices (0..36)
 // Never reorder or rename IDs once released. Append new parameters at the end.
 // MPC Sample Knob FX (plugin.json) points directly to these 0-based indices:
 //   Normal: [1] WEIGHT,  [2] SPACE,      [3] IRON
@@ -91,7 +101,7 @@ enum ParamIndex
     kIronDrive,      // 16: Pre-Emphasized Permalloy Iron Drive (0..100%)
     // Bank 3 — Enhancer Space (Page 2 Row 2)
     kMonoMaker,      // 17: Phase-Aligned Elliptical Mono-Maker (20..300 Hz; 20 Hz = Off)
-    kSustWidth,      // 18: Side Sustain Width (0..180%)
+    kSustWidth,      // 18: Side Sustain Width (0..200%)
     kTransWidth,     // 19: Side Transient Width (70..130%, anti-flutter clamped)
     kSideGlue,       // 20: Side Glue Compressor Depth (0..6 dB)
     // Bank 4 & Utility — Finish, Air, Bypasses & Fine Frequencies (Page 2 Row 3 + Page 3)
@@ -106,9 +116,20 @@ enum ParamIndex
     // Read-Only Live Filmstrip Meters (Non-Automatable, ~30 Hz Host Notify)
     kMeterAutoGain,  // 29: 25-frame Auto-Gain 7-LED Calibration + Status + Clip (0..1)
     kMeterCorr,      // 30: 25-frame Phase Correlation (-1..+1)
-    kMeterGr,        // 31: 25-frame Side-Glue Gain Reduction (0..6 dB)
+    kMeterGr,        // 31: 25-frame Combined Bus + Side Glue Gain Reduction (0..6 dB)
+    // v1.1.0 Additions (appended strictly at end for 100% permanent ABI compatibility!)
+    kPunchGlue,      // 32: Mid/Master Bus Punch Glue Depth (0..6 dB; 0 = Off hard bypass)
+    kHighLpf,        // 33: Pre-EQP Gentle 12 dB/oct High-Cut LPF (12..22 kHz; 22 kHz = Off)
+    kBalance,        // 34: Input L/R Balance Trim (-3..+3 dB constant-power differential)
+    kPhaseInv,       // 35: Input Polarity Invert (0=Off, 1=Inv L, 2=Inv R, 3=Inv L+R)
+    kMeterClip,      // 36: 25-frame Output Safety Clipper Activity LED (0..6 dB, non-automatable)
     kNumParams
 };
+
+static inline bool isMeterParam(int idx)
+{
+    return idx == kMeterAutoGain || idx == kMeterCorr || idx == kMeterGr || idx == kMeterClip;
+}
 
 static constexpr float kLowFreqHz[4]  = { 20.0f, 30.0f, 60.0f, 100.0f };
 static constexpr float kHighQVals[3]  = { 0.55f, 1.00f, 1.75f };
@@ -157,13 +178,13 @@ public:
 
         // 21..28: Finish, Dynamic Air, Bypasses & Fine Frequencies
         addParam(mpc::floatParam ("dyn_air",       "Dynamic Air",   0.0f,   6.0f,   2.5f, "dB", 1));
-        addParam(mpc::choiceParam("air_freq",      "Air Freq",    {"5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"}, 3));
+        addParam(mpc::choiceParam("air_freq",      "Air Freq",    {"5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"}, 4));
         addParam(mpc::boolParam  ("safety_clip",   "Safety Clip", true));
         addParam(mpc::boolParam  ("eqp_active",    "EQP Active",  true));
         addParam(mpc::boolParam  ("enh_active",    "Enh Active",  true));
         addParam(mpc::floatParam ("sub_hpf",       "Sub HPF",      20.0f, 120.0f,  20.0f, "Hz", 0, 0.5f));
         addParam(mpc::logParam   ("mid_freq",      "Mid Freq",    200.0f, 4000.0f, 500.0f, "Hz", 0));
-        addParam(mpc::choiceParam("high_freq",     "High Freq",   {"3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"}, 5));
+        addParam(mpc::choiceParam("high_freq",     "High Freq",   {"3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"}, 4));
 
         // 29..31: Read-Only Live Filmstrip Meters (non-automatable)
         {
@@ -182,7 +203,18 @@ public:
             addParam(p);
         }
 
-        // Register all 12 curated factory presets (Program 0 = MST_Open)
+        // 32..36: v1.1.0 Additions (Bus Punch Glue, High LPF, L/R Balance, Phase Inv, Output Clip LED)
+        addParam(mpc::floatParam ("punch_glue",    "Punch Glue",     0.0f,     6.0f,     0.0f, "dB", 1));
+        addParam(mpc::floatParam ("high_lpf",      "High LPF",   12000.0f, 22000.0f, 22000.0f, "Hz", 0));
+        addParam(mpc::floatParam ("lr_balance",    "L/R Balance",   -3.0f,     3.0f,     0.0f, "dB", 1));
+        addParam(mpc::choiceParam("phase_inv",     "Phase Inv",   {"Off", "Inv L", "Inv R", "Inv L+R"}, 0));
+        {
+            auto p = mpc::floatParam("meter_clip", "Clip Meter", 0.0f, 6.0f, 0.0f, "dB", 1);
+            p.automatable = false;
+            addParam(p);
+        }
+
+        // Register all curated factory presets (Program 0 = MST_Open)
         for (int i = 0; i < azpresets::kNumFactoryPresets; ++i)
         {
             const auto& pr = azpresets::kFactoryPresets[i];
@@ -202,7 +234,7 @@ public:
         info.name         = "Azathoth";
         info.vendor       = "PhilippeBack";
         info.uniqueId     = MPC_FOURCC('A','Z','T','H');
-        info.version      = 1000; // 1.0.0.0
+        info.version      = 1100; // 1.1.0.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -237,6 +269,33 @@ public:
             case kHighAtten:
             case kSideGlue:
                 std::snprintf(buf, sizeof(buf), "%.1f dB", (double)plain);
+                out = buf;
+                return true;
+
+            case kPunchGlue:
+                if (plain < 0.05f) { out = "Off"; return true; }
+                std::snprintf(buf, sizeof(buf), "%.1f dB", (double)plain);
+                out = buf;
+                return true;
+
+            case kHighLpf:
+                if (plain >= 21900.0f) { out = "Off"; return true; }
+                std::snprintf(buf, sizeof(buf), "%.1f kHz", (double)(plain * 0.001f));
+                out = buf;
+                return true;
+
+            case kBalance:
+                if (std::fabs(plain) < 0.05f) { out = "Center"; return true; }
+                if (plain < 0.0f)
+                    std::snprintf(buf, sizeof(buf), "L %.1f dB", (double)(-plain));
+                else
+                    std::snprintf(buf, sizeof(buf), "R %.1f dB", (double)plain);
+                out = buf;
+                return true;
+
+            case kMeterClip:
+                if (plain < 0.05f) { out = "OK"; return true; }
+                std::snprintf(buf, sizeof(buf), "-%.1f dB", (double)plain);
                 out = buf;
                 return true;
 
@@ -302,6 +361,8 @@ public:
         eqp_.prepare(sampleRate);
         iron_.prepare(sampleRate);
         enhancer_.prepare(sampleRate);
+        punchGlue_.prepare(sampleRate);
+        clipMonitor_.prepare(sampleRate);
         correlator_.prepare(sampleRate);
 
         smOutGain_.setTime(15.0f, sampleRate);
@@ -309,6 +370,8 @@ public:
         smEqpMix_.setTime(12.0f, sampleRate);
         smEnhMix_.setTime(12.0f, sampleRate);
         smMatchOut_.setTime(25.0f, sampleRate);
+        smBalL_.setTime(8.0f, sampleRate);
+        smBalR_.setTime(8.0f, sampleRate);
 
         meterNotifyPeriodSamples_ = std::max(128, (int)(sampleRate / 30.0)); // ~30 Hz
         reset();
@@ -316,12 +379,17 @@ public:
 
     void reset() override
     {
-        autoGain_.reset();
+        const auto agMode = (InputAutoGain::Mode)clamp(getInt(kAutoGainMode), 0, 2);
+        // Preserves lockedGain_ across MPC Stop/Play cycles!
+        autoGain_.reset(agMode);
         eqp_.reset();
         eqp_.invalidate();
         iron_.reset();
         enhancer_.reset();
         enhancer_.invalidate();
+        punchGlue_.reset();
+        punchGlue_.invalidate();
+        clipMonitor_.reset();
         correlator_.reset();
 
         smOutGain_.snap(dbToGain(get(kOutputTrim)));
@@ -330,26 +398,72 @@ public:
         smEnhMix_.snap(getBool(kEnhActive) ? 1.0f : 0.0f);
         smMatchOut_.snap(getBool(kMatchOut) ? 1.0f : 0.0f);
 
+        float tBalL = 1.0f, tBalR = 1.0f;
+        computeInputConditionTargets(tBalL, tBalR);
+        smBalL_.snap(tBalL);
+        smBalR_.snap(tBalR);
+
         // Reset-safe meter settle counter (preserves host_sim Check 3 chunk round-trip across 2-block resets)
         blocksSinceReset_ = 0;
         samplesSinceMeterNotify_ = 0;
         lastSentAgFrame_ = -1;
         lastSentCorrFrame_ = -1;
         lastSentGrFrame_ = -1;
+        lastSentClipFrame_ = -1;
     }
 
     // -----------------------------------------------------------------------
-    // Non-Destructive Bidirectional Macro Projection & Persistence
-    // Turning WEIGHT / SPACE / IRON on MASTER projects live onto SCULPT knobs
-    // while keeping shadow baseParams_[] so returning to 100% restores 0.000000!
+    // Non-Destructive Bidirectional Macro Projection & Session LOCK Persistence
+    // • Turning WEIGHT / SPACE / IRON on MASTER projects live onto SCULPT knobs
+    //   while keeping shadow baseParams_[] so returning to 100% restores 0.000000!
+    // • Pinning Auto-Gain to LOCK (plus manual Match Out / non-Stereo Audition)
+    //   survives preset browsing on hardware until manually released.
     // -----------------------------------------------------------------------
     void parameterChanged(int index, float plainValue) override
     {
         if (applyingMacros_ || index < 0 || index >= kNumParams) return;
 
-        // Preset or state chunk load: record exact clean baseline without cascading macros
+        // Preset browsing or state chunk load (bulkLoading_):
+        // Preserve user's Auto-Gain LOCK (and pinned Match Out / Audition) during preset auditioning.
+        // Full project loads immediately follow with loadExtraState(), which restores the saved project's exact state.
         if (isBulkLoading())
         {
+            if (index == kAutoGainMode && pinnedAgMode_ == InputAutoGain::kLock)
+            {
+                const float lockVal = (float)InputAutoGain::kLock;
+                if (clamp((int)std::lround(plainValue), 0, 2) != InputAutoGain::kLock)
+                {
+                    applyingMacros_ = true;
+                    set(kAutoGainMode, lockVal);
+                    applyingMacros_ = false;
+                }
+                baseParams_[kAutoGainMode] = lockVal;
+                return;
+            }
+            if (index == kMatchOut && matchOutPinned_)
+            {
+                const float mVal = pinnedMatchOutVal_ ? 1.0f : 0.0f;
+                if ((plainValue >= 0.5f) != pinnedMatchOutVal_)
+                {
+                    applyingMacros_ = true;
+                    set(kMatchOut, mVal);
+                    applyingMacros_ = false;
+                }
+                baseParams_[kMatchOut] = mVal;
+                return;
+            }
+            if (index == kAudition && pinnedAudition_ != 0)
+            {
+                const float aVal = (float)pinnedAudition_;
+                if (clamp((int)std::lround(plainValue), 0, 4) != pinnedAudition_)
+                {
+                    applyingMacros_ = true;
+                    set(kAudition, aVal);
+                    applyingMacros_ = false;
+                }
+                baseParams_[kAudition] = aVal;
+                return;
+            }
             baseParams_[index] = plainValue;
             return;
         }
@@ -361,6 +475,27 @@ public:
             return;
         }
 
+        // Track explicit manual console-mode choices so LOCK / Match Out / Audition persist across presets
+        if (index == kAutoGainMode)
+        {
+            pinnedAgMode_ = clamp((int)std::lround(plainValue), 0, 2);
+            baseParams_[kAutoGainMode] = (float)pinnedAgMode_;
+            return;
+        }
+        if (index == kMatchOut)
+        {
+            matchOutPinned_ = true;
+            pinnedMatchOutVal_ = (plainValue >= 0.5f);
+            baseParams_[kMatchOut] = pinnedMatchOutVal_ ? 1.0f : 0.0f;
+            return;
+        }
+        if (index == kAudition)
+        {
+            pinnedAudition_ = clamp((int)std::lround(plainValue), 0, 4);
+            baseParams_[kAudition] = (float)pinnedAudition_;
+            return;
+        }
+
         // Bank 0 Macros (WEIGHT, SPACE, IRON): project live onto SCULPT target knobs!
         if (index == kMacroWeight || index == kMacroSpace || index == kMacroIron)
         {
@@ -369,7 +504,7 @@ public:
         }
 
         // Read-only telemetry meters never touch baselines
-        if (index >= kMeterAutoGain) return;
+        if (isMeterParam(index)) return;
 
         // Manual edit on any SCULPT/UTILITY parameter: back-solve baseline so returning
         // macros to 100% preserves the user's exact tweak with 0.000000 error!
@@ -378,20 +513,38 @@ public:
 
     void saveExtraState(std::vector<uint8_t>& out) override
     {
-        // Magic "AZTB" + uint32 count (kMeterAutoGain = 29) + 29 IEEE-754 float baselines
+        // Backward-compatible "AZTB" chunk:
+        //   [0..28] : v1.0.0 baseParams_[0..28] (29 floats)
+        //   [29..30]: pinnedAgMode_, autoGain_.getLockedGain()
+        //   [31..34]: v1.1.0 baseParams_[kPunchGlue..kPhaseInv] (4 floats)
+        //   [35..37]: matchOutPinned_, pinnedMatchOutVal_, pinnedAudition_
+        //   [38..40]: exact saved normalised values for kAutoGainMode, kMatchOut, kAudition
         out.clear();
-        const int nBase = kMeterAutoGain;
-        out.reserve(8 + nBase * 4);
+        constexpr uint32_t kTotalFloats = 41;
+        out.reserve(8 + kTotalFloats * 4);
         const char magic[4] = {'A', 'Z', 'T', 'B'};
         out.insert(out.end(), magic, magic + 4);
-        const uint32_t count = (uint32_t)nBase;
-        for (int b = 0; b < 4; ++b) out.push_back((uint8_t)((count >> (8 * b)) & 0xFFu));
-        for (int k = 0; k < nBase; ++k)
-        {
+        for (int b = 0; b < 4; ++b) out.push_back((uint8_t)((kTotalFloats >> (8 * b)) & 0xFFu));
+
+        auto writeFloat = [&](float v) {
             uint32_t bits = 0;
-            std::memcpy(&bits, &baseParams_[k], 4);
+            std::memcpy(&bits, &v, 4);
             for (int b = 0; b < 4; ++b) out.push_back((uint8_t)((bits >> (8 * b)) & 0xFFu));
-        }
+        };
+
+        for (int k = 0; k < kMeterAutoGain; ++k) writeFloat(baseParams_[k]);
+        writeFloat((float)pinnedAgMode_);
+        writeFloat(autoGain_.getLockedGain());
+        writeFloat(baseParams_[kPunchGlue]);
+        writeFloat(baseParams_[kHighLpf]);
+        writeFloat(baseParams_[kBalance]);
+        writeFloat(baseParams_[kPhaseInv]);
+        writeFloat(matchOutPinned_ ? 1.0f : 0.0f);
+        writeFloat(pinnedMatchOutVal_ ? 1.0f : 0.0f);
+        writeFloat((float)pinnedAudition_);
+        writeFloat(getNormalised(kAutoGainMode));
+        writeFloat(getNormalised(kMatchOut));
+        writeFloat(getNormalised(kAudition));
     }
 
     void loadExtraState(const uint8_t* data, size_t size) override
@@ -399,14 +552,82 @@ public:
         if (!data || size < 8 || std::memcmp(data, "AZTB", 4) != 0) return;
         uint32_t count = 0;
         for (int b = 0; b < 4; ++b) count |= (uint32_t)data[4 + b] << (8 * b);
-        if (count > (uint32_t)kMeterAutoGain || size < 8 + (size_t)count * 4) return;
-        for (uint32_t k = 0; k < count; ++k)
-        {
+        constexpr uint32_t kMaxFloats = 41;
+        if (count > kMaxFloats || size < 8 + (size_t)count * 4) return;
+
+        auto readFloat = [&](uint32_t idx) {
             uint32_t bits = 0;
-            for (int b = 0; b < 4; ++b) bits |= (uint32_t)data[8 + k * 4 + b] << (8 * b);
+            for (int b = 0; b < 4; ++b) bits |= (uint32_t)data[8 + idx * 4 + b] << (8 * b);
             float v = 0.0f;
             std::memcpy(&v, &bits, 4);
+            return v;
+        };
+
+        const uint32_t nBase = std::min<uint32_t>(count, (uint32_t)kMeterAutoGain);
+        for (uint32_t k = 0; k < nBase; ++k)
+        {
+            const float v = readFloat(k);
             if (std::isfinite(v)) baseParams_[k] = clampParam((int)k, v);
+        }
+
+        if (count == (uint32_t)kMeterAutoGain)
+        {
+            // Legacy v1.0.0 29-float project chunk
+            pinnedAgMode_      = clamp((int)std::lround(baseParams_[kAutoGainMode]), 0, 2);
+            matchOutPinned_    = false;
+            pinnedMatchOutVal_ = (baseParams_[kMatchOut] >= 0.5f);
+            pinnedAudition_    = clamp((int)std::lround(baseParams_[kAudition]), 0, 4);
+            applyingMacros_ = true;
+            set(kAutoGainMode, baseParams_[kAutoGainMode]);
+            set(kMatchOut,     baseParams_[kMatchOut]);
+            set(kAudition,     baseParams_[kAudition]);
+            applyingMacros_ = false;
+            return;
+        }
+
+        if (count >= 31)
+        {
+            const float m = readFloat(29);
+            const float g = readFloat(30);
+            if (std::isfinite(m)) pinnedAgMode_ = clamp((int)std::lround(m), 0, 2);
+            if (std::isfinite(g) && g > 0.0f) autoGain_.setLockedGain(g);
+        }
+        if (count >= 35)
+        {
+            const float v32 = readFloat(31);
+            const float v33 = readFloat(32);
+            const float v34 = readFloat(33);
+            const float v35 = readFloat(34);
+            if (std::isfinite(v32)) baseParams_[kPunchGlue] = clampParam(kPunchGlue, v32);
+            if (std::isfinite(v33)) baseParams_[kHighLpf]   = clampParam(kHighLpf,   v33);
+            if (std::isfinite(v34)) baseParams_[kBalance]   = clampParam(kBalance,   v34);
+            if (std::isfinite(v35)) baseParams_[kPhaseInv]  = clampParam(kPhaseInv,  v35);
+        }
+        if (count >= 38)
+        {
+            const float mp = readFloat(35);
+            const float mv = readFloat(36);
+            const float ap = readFloat(37);
+            if (std::isfinite(mp)) matchOutPinned_    = (mp >= 0.5f);
+            if (std::isfinite(mv)) pinnedMatchOutVal_ = (mv >= 0.5f);
+            if (std::isfinite(ap)) pinnedAudition_    = clamp((int)std::lround(ap), 0, 4);
+        }
+        if (count >= 41)
+        {
+            const float nAg  = readFloat(38);
+            const float nMt  = readFloat(39);
+            const float nAud = readFloat(40);
+            applyingMacros_ = true;
+            if (std::isfinite(nAg))  setNormalised(kAutoGainMode, clamp(nAg,  0.0f, 1.0f));
+            if (std::isfinite(nMt))  setNormalised(kMatchOut,     clamp(nMt,  0.0f, 1.0f));
+            if (std::isfinite(nAud)) setNormalised(kAudition,     clamp(nAud, 0.0f, 1.0f));
+            applyingMacros_ = false;
+        }
+        else if (count >= 31)
+        {
+            applyingMacros_ = true;
+            set(kAutoGainMode, (float)pinnedAgMode_);
+            applyingMacros_ = false;
         }
     }
 
@@ -449,16 +670,19 @@ public:
         const float highAttenDb = clamp(get(kHighAtten), 0.0f, 8.0f);
         const float highFreqHz  = kHighFreqHz[clamp(getInt(kHighFreq), 0, 6)];
         const float subHpfHz    = clamp(get(kSubHpf), 20.0f, 120.0f);
+        const float highLpfHz   = clamp(get(kHighLpf), 12000.0f, 22000.0f);
         const float monoMakerHz = clamp(get(kMonoMaker), 20.0f, 300.0f);
         const float airFreqHz   = kAirFreqHz[clamp(getInt(kAirFreq), 0, 4)];
+        const float punchGlueDb = clamp(get(kPunchGlue), 0.0f, 6.0f);
 
-        // Update block-rate filter coefficients
-        eqp_.updateBlock(subHpfHz, lowFreqHz, effLowBoost, effLowAtten,
+        // Update block-rate filter & dynamics coefficients
+        eqp_.updateBlock(subHpfHz, highLpfHz, lowFreqHz, effLowBoost, effLowAtten,
                          midFreqHz, midSculptDb,
                          highFreqHz, highBoostDb, highQVal, highAttenDb, voicing);
         iron_.updateBlock(effIronDrive, voicing);
         enhancer_.updateBlock(monoMakerHz, effSideGlue, effAirGain, airFreqHz,
                               effSustWidth, effTransWidth, voicing);
+        punchGlue_.updateBlock(punchGlueDb, voicing);
 
         // Update parameter smoothers
         smOutGain_.setTarget(dbToGain(get(kOutputTrim)));
@@ -467,24 +691,35 @@ public:
         smEnhMix_.setTarget(enhActive ? 1.0f : 0.0f);
         smMatchOut_.setTarget(matchOut ? 1.0f : 0.0f);
 
+        float tBalL = 1.0f, tBalR = 1.0f;
+        computeInputConditionTargets(tBalL, tBalR);
+        smBalL_.setTarget(tBalL);
+        smBalR_.setTarget(tBalR);
+
         const bool runEqp = eqpActive || smEqpMix_.isSmoothing();
         const bool runEnh = enhActive || smEnhMix_.isSmoothing();
+        const bool allowLockUpdate = (blocksSinceReset_ >= 4);
 
         // -------------------------------------------------------------------
         // Sample loop (in-place safe, zero transcendentals, zero allocations)
         // -------------------------------------------------------------------
         for (int i = 0; i < n; ++i)
         {
-            const float dryL = inL ? inL[i] : 0.0f;
-            const float dryR = inR ? inR[i] : 0.0f;
+            const float rawL = inL ? inL[i] : 0.0f;
+            const float rawR = inR ? inR[i] : 0.0f;
+
+            // 0. Input Conditioning: L/R Balance (+/-3 dB) & Phase Invert (Off / L / R / L+R)
+            //    Applied BEFORE Dry tap so parallel Mix never suffers L/R phase cancellation!
+            const float dryL = rawL * smBalL_.process();
+            const float dryR = rawR * smBalR_.process();
 
             float wL = dryL;
             float wR = dryR;
 
             // 1. Mastering-Safe Input Auto-Gain (-18 dBFS RMS + Peak Guard)
-            const float agGain = autoGain_.processSample(wL, wR, agMode);
+            const float agGain = autoGain_.processSample(wL, wR, agMode, allowLockUpdate);
 
-            // 2 + 3. Pultec EQP + Pre-Emphasized Permalloy Iron (clickless bypass)
+            // 2 + 3. Pultec EQP (Sub HPF + High LPF + EQP/MEQ) + Pre-Emphasized Permalloy Iron
             const float eqpBlend = smEqpMix_.process();
             if (runEqp)
             {
@@ -496,7 +731,7 @@ public:
                 wR = lerp(wR, eR, eqpBlend);
             }
 
-            // 4. Zero-Phase M/S Side Space (Side Glue, Dynamic Air, Trans/Sust Width)
+            // 4a. Zero-Phase M/S Side Space (Side Glue, Dynamic Air, Fast-Attack Trans/Sust Width)
             const float enhBlend = smEnhMix_.process();
             if (runEnh)
             {
@@ -506,6 +741,9 @@ public:
                 wL = lerp(wL, mL, enhBlend);
                 wR = lerp(wR, mR, enhBlend);
             }
+
+            // 4b. Gentle Mid/Master Bus Glue Compressor (Punch Glue — hard bypass at 0.0 dB)
+            punchGlue_.processSample(wL, wR);
 
             // Optional Matched Output compensation (divides wet by applied AutoGain
             // BEFORE Dry/Wet mix so parallel mixing and A/B checks stay level-matched!)
@@ -539,8 +777,10 @@ public:
             finL *= outGain;
             finR *= outGain;
 
-            finL = safetyClipSample(finL, safeClip);
-            finR = safetyClipSample(finR, safeClip);
+            float clipDbL = 0.0f, clipDbR = 0.0f;
+            finL = safetyClipSample(finL, safeClip, clipDbL);
+            finR = safetyClipSample(finR, safeClip, clipDbR);
+            clipMonitor_.processSample(clipDbL, clipDbR);
 
             // 6. Audition Matrix & Phase Correlation tap
             float monL = finL;
@@ -592,14 +832,17 @@ public:
         // -------------------------------------------------------------------
         if (++blocksSinceReset_ > 4)
         {
-            const int agFrame   = autoGain_.meterFrameIndex(agMode);
-            const float agNorm  = (float)agFrame / 24.0f;
-            const float corrVal = correlator_.compute();
-            const float grDb    = enhancer_.currentGlueGrDb();
+            const int agFrame    = autoGain_.meterFrameIndex(agMode);
+            const float agNorm   = (float)agFrame / 24.0f;
+            const float corrVal  = correlator_.compute();
+            const float grDb     = std::fmax(enhancer_.currentGlueGrDb(), punchGlue_.currentGrDb());
+            const int clipFrame  = clipMonitor_.meterFrameIndex();
+            const float clipVal  = (float)clipFrame * 0.25f; // exact 0.25 dB/frame aligned with Amber (1..8) / Red (9..24)
 
             set(kMeterAutoGain, agNorm);
             set(kMeterCorr, corrVal);
             set(kMeterGr, grDb);
+            set(kMeterClip, clipVal);
 
             samplesSinceMeterNotify_ += n;
             if (samplesSinceMeterNotify_ >= meterNotifyPeriodSamples_)
@@ -623,11 +866,27 @@ public:
                     lastSentGrFrame_ = grFrame;
                     notifyHostParameterChanged(kMeterGr);
                 }
+                if (clipFrame != lastSentClipFrame_)
+                {
+                    lastSentClipFrame_ = clipFrame;
+                    notifyHostParameterChanged(kMeterClip);
+                }
             }
         }
     }
 
 private:
+    void computeInputConditionTargets(float& outL, float& outR) const
+    {
+        const float balDb = clamp(get(kBalance), -3.0f, 3.0f);
+        const int   ph    = clamp(getInt(kPhaseInv), 0, 3);
+        const float signL = (ph == 1 || ph == 3) ? -1.0f : 1.0f;
+        const float signR = (ph == 2 || ph == 3) ? -1.0f : 1.0f;
+        // Constant-power differential L/R balance: R - L == balDb while center energy stays unity
+        outL = signL * dbToGain(-0.5f * balDb);
+        outR = signR * dbToGain(+0.5f * balDb);
+    }
+
     static float clampParam(int idx, float v)
     {
         switch (idx)
@@ -647,9 +906,13 @@ private:
             case kSustWidth:   return clamp(v, 0.0f, 200.0f);
             case kTransWidth:  return clamp(v, 70.0f, 130.0f);
             case kSideGlue:
-            case kDynamicAir:  return clamp(v, 0.0f, 6.0f);
+            case kDynamicAir:
+            case kPunchGlue:   return clamp(v, 0.0f, 6.0f);
             case kSubHpf:      return clamp(v, 20.0f, 120.0f);
             case kMidFreq:     return clamp(v, 200.0f, 4000.0f);
+            case kHighLpf:     return clamp(v, 12000.0f, 22000.0f);
+            case kBalance:     return clamp(v, -3.0f, 3.0f);
+            case kPhaseInv:    return clamp(std::round(v), 0.0f, 3.0f);
             default:           return v;
         }
     }
@@ -701,19 +964,29 @@ private:
     float baseParams_[kNumParams] = {};
     bool  applyingMacros_ = false;
 
+    // Session persistence pins (survive preset browsing until explicitly changed by user)
+    int  pinnedAgMode_      = InputAutoGain::kAuto;
+    bool matchOutPinned_    = false;
+    bool pinnedMatchOutVal_ = true;
+    int  pinnedAudition_    = 0;
+
     double sr_ = 44100.0;
 
-    InputAutoGain   autoGain_;
-    PultecEqp       eqp_;
-    IronTransformer iron_;
-    MsEnhancer      enhancer_;
-    PhaseCorrelator correlator_;
+    InputAutoGain     autoGain_;
+    PultecEqp         eqp_;
+    IronTransformer   iron_;
+    MsEnhancer        enhancer_;
+    BusPunchGlue      punchGlue_;
+    OutputClipMonitor clipMonitor_;
+    PhaseCorrelator   correlator_;
 
     Smoother smOutGain_;
     Smoother smMix_;
     Smoother smEqpMix_;
     Smoother smEnhMix_;
     Smoother smMatchOut_;
+    Smoother smBalL_;
+    Smoother smBalR_;
 
     int blocksSinceReset_         = 0;
     int samplesSinceMeterNotify_  = 0;
@@ -721,6 +994,7 @@ private:
     int lastSentAgFrame_          = -1;
     int lastSentCorrFrame_        = -1;
     int lastSentGrFrame_          = -1;
+    int lastSentClipFrame_        = -1;
 };
 
 MPC_PLUGIN_ENTRY(Azathoth)

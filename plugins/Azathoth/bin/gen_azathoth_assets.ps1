@@ -2,7 +2,7 @@
 # Generates all high-contrast mastering hardware console graphics for PhilippeBack Azathoth:
 #   - 3x 1280x628 console backdrops (bg_master.jpg, bg_sculpt.jpg, bg_utility.jpg)
 #   - 4x 216x216 x 25-frame animated mastering dials (az_macro_0..3.png, frame 12 = exact 100% detent)
-#   - 3x 25-frame live telemetry filmstrips (mtr_autogain.png, mtr_corr.png, mtr_gr.png)
+#   - 4x 25-frame live telemetry filmstrips (mtr_autogain.png, mtr_corr.png, mtr_gr.png, mtr_clip.png)
 #   - 12x pairs of high-contrast backlit direct-tap radio/toggle buttons (baked PNG labels)
 # Pure .NET System.Drawing — zero external dependencies, runs inside sandbox.
 
@@ -199,7 +199,7 @@ Render-HardwareButton "btn_ag_2"  "LOCK"      82  38 $C_AMBER  11.5
 Render-HardwareButton "btn_match" "MATCH OUT" 116 38 $C_CYAN   11.0
 
 # ===========================================================================
-# 2. THREE 25-FRAME LIVE TELEMETRY FILMSTRIPS
+# 2. FOUR 25-FRAME LIVE TELEMETRY FILMSTRIPS
 # ===========================================================================
 Write-Host "Rendering live telemetry meter filmstrips..."
 
@@ -435,6 +435,75 @@ for ($fr = 0; $fr -lt $GR_FRAMES; $fr++) {
 $g.Dispose()
 $grBmp.Save((Join-Path $OutDir "mtr_gr.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 $grBmp.Dispose()
+
+# 2D. Output Safety Clipper Peak / Clip LED Pill (0..6 dB, 162 x 38 x 25 frames)
+#     Frame 0 = Safe (OUT OK), Frames 1..8 = Amber (0.25..2.0 dB), Frames 9..24 = Red (>2.0..6.0 dB)
+$CL_W = 162; $CL_H = 38; $CL_FRAMES = 25
+$clBmp = New-Object System.Drawing.Bitmap($CL_W, ($CL_H * $CL_FRAMES), [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($clBmp)
+$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+$g.Clear([System.Drawing.Color]::Transparent)
+
+$fClipLbl = New-Object System.Drawing.Font("Segoe UI", 10.0, [System.Drawing.FontStyle]::Bold)
+$fClipDb  = New-Object System.Drawing.Font("Segoe UI", 9.5,  [System.Drawing.FontStyle]::Bold)
+
+for ($fr = 0; $fr -lt $CL_FRAMES; $fr++) {
+    $oy = $fr * $CL_H
+    $clipDb = $fr * 0.25
+    $isSafe  = ($fr -eq 0)
+    $isAmber = ($fr -ge 1 -and $fr -le 8)
+    $isRed   = ($fr -ge 9)
+
+    $bgCol  = if ($isRed) { [System.Drawing.Color]::FromArgb(255, 64, 14, 22) } elseif ($isAmber) { [System.Drawing.Color]::FromArgb(255, 44, 30, 12) } else { $C_BG_WELL }
+    $rimCol = if ($isRed) { $C_RED } elseif ($isAmber) { $C_AMBER } else { $C_STEEL_MID }
+    $rimW   = if ($isSafe) { 1.4 } else { 1.9 }
+
+    $pill = New-RoundedRect 1 ($oy + 1) ($CL_W - 2) ($CL_H - 2) 7
+    $bPill = New-Object System.Drawing.SolidBrush($bgCol)
+    $pPill = New-Object System.Drawing.Pen($rimCol, [float]$rimW)
+    $g.FillPath($bPill, $pill)
+    $g.DrawPath($pPill, $pill)
+    $bPill.Dispose(); $pPill.Dispose(); $pill.Dispose()
+
+    # Status LED dot on left (cx=19, cy=$oy+19)
+    $ledCol = if ($isRed) { $C_RED } elseif ($isAmber) { $C_AMBER } else { [System.Drawing.Color]::FromArgb(255, 26, 72, 44) }
+    if (-not $isSafe) {
+        $bGlow = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(95, $ledCol.R, $ledCol.G, $ledCol.B))
+        $g.FillEllipse($bGlow, 7, ($oy + 7), 24, 24)
+        $bGlow.Dispose()
+    }
+    $bDot = New-Object System.Drawing.SolidBrush($ledCol)
+    $pDot = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(210, 180, 190, 204), 1.2)
+    $g.FillEllipse($bDot, 12, ($oy + 12), 14, 14)
+    $g.DrawEllipse($pDot, 12, ($oy + 12), 14, 14)
+    $bDot.Dispose(); $pDot.Dispose()
+
+    # Label & dB readout
+    $lblText = if ($isRed) { "CLIP!" } elseif ($isAmber) { "CLIP" } else { "OUT OK" }
+    $lblCol  = if ($isRed) { [System.Drawing.Color]::FromArgb(255, 255, 255, 255) } elseif ($isAmber) { $C_AMBER_HI } else { $C_SILVER }
+    $dbText  = if ($isSafe) { "0.0 dB" } else { ("-{0:0.0} dB" -f $clipDb) }
+    $dbCol   = if ($isRed) { $C_RED_HI } elseif ($isAmber) { $C_BONE } else { $C_MUTED }
+
+    Draw-CenterText $g $lblText $fClipLbl $lblCol 30 ($oy + 3) 64 24
+    Draw-CenterText $g $dbText  $fClipDb  $dbCol  94 ($oy + 3) 62 24
+
+    # Subtle bottom micro-bar showing clipper bite depth (0..6 dB)
+    $barX = 34; $barY = $oy + 29; $barW = 118; $barH = 4
+    $bTrack = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 28, 32, 40))
+    $g.FillRectangle($bTrack, $barX, $barY, $barW, $barH)
+    $bTrack.Dispose()
+    if (-not $isSafe) {
+        $fillW = [int][Math]::Max(6, [Math]::Round(($fr / 24.0) * $barW))
+        $bFill = New-Object System.Drawing.SolidBrush($ledCol)
+        $g.FillRectangle($bFill, $barX, $barY, $fillW, $barH)
+        $bFill.Dispose()
+    }
+}
+$fClipLbl.Dispose(); $fClipDb.Dispose()
+$g.Dispose()
+$clBmp.Save((Join-Path $OutDir "mtr_clip.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+$clBmp.Dispose()
 
 $fSmall.Dispose(); $fTiny.Dispose()
 
@@ -734,7 +803,7 @@ $bCyan  = New-Object System.Drawing.SolidBrush($C_CYAN)
 $bSilv  = New-Object System.Drawing.SolidBrush($C_SILVER)
 $g.DrawString("AZATHOTH", $fBrand, $bBone, 86, 17)
 $g.DrawString("EQP · IRON · M/S MASTER", $fSub, $bCyan, 89, 55)
-$g.DrawString("PHILIPPE BACK // v1.0", $fStamp, $bSilv, 89, 73)
+$g.DrawString("PHILIPPE BACK // v1.1", $fStamp, $bSilv, 89, 73)
 $fBrand.Dispose(); $fSub.Dispose(); $fStamp.Dispose(); $bBone.Dispose(); $bCyan.Dispose(); $bSilv.Dispose()
 
 # Header Legends for Voicing & Audition Matrix
@@ -757,8 +826,8 @@ $g.DrawString("-18 dBFS", $fBaySub, $bMut2, 38, 138)
 $g.DrawString("PHASE CORRELATION", $fBay, $bBone2, 578, 122)
 $g.DrawString("M/S LOCK", $fBaySub, $bMut2, 850, 125)
 
-$g.DrawString("SIDE GLUE GR", $fBay, $bBone2, 954, 122)
-$g.DrawString("0..6 dB", $fBaySub, $bMut2, 1192, 125)
+$g.DrawString("GLUE GR", $fBay, $bBone2, 952, 116)
+$g.DrawString("BUS + SIDE", $fBaySub, $bMut2, 954, 136)
 $fBay.Dispose(); $fBaySub.Dispose(); $bBone2.Dispose(); $bMut2.Dispose(); $fHdr.Dispose()
 
 # Zone C — Bank 0 Macro Deck Recessed Well (y=266..610)
@@ -868,6 +937,6 @@ function Render-GridBackdrop([string]$filename, [string]$subtitle, [string[]]$ro
 }
 
 Render-GridBackdrop "bg_sculpt.jpg"  "// SCULPT — PULTEC EQP-1A/MEQ-5 · PERMALLOY IRON · M/S ENHANCER" @("EQP LO", "EQP HI", "SPACE", "FINISH") 4
-Render-GridBackdrop "bg_utility.jpg" "// UTILITY — FREQUENCIES · INDEPENDENT BYPASSES · ROUTING"      @("TONE", "STAGE", "ROUTE") 3
+Render-GridBackdrop "bg_utility.jpg" "// UTILITY — INPUT CONDITIONING · BUS GLUE · STAGES · ROUTING"   @("INPUT", "BUS", "STAGE", "ROUTE") 4
 
 Write-Host "All Azathoth assets generated cleanly in $OutDir."

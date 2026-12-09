@@ -79,11 +79,12 @@ AUTOGAIN_BUTTONS = [
 
 MATCH_BUTTON = ("Match Out", "btn_match_on.png", "btn_match_off.png", "424 116 116 38")
 
-# 3 Live 25-frame Telemetry Filmstrips (non-interactive, hardware-proven Knob FilmStrip pattern)
+# 4 Live 25-frame Telemetry Filmstrips (non-interactive, hardware-proven Knob FilmStrip pattern)
 METERS = [
-    ("azMeterAg",   "AG Meter",   "mtr_autogain.png", 25, "34 164 508 78",  508, 78),
-    ("azMeterCorr", "Corr Meter", "mtr_corr.png",     25, "574 164 344 78", 344, 78),
-    ("azMeterGr",   "Glue GR",    "mtr_gr.png",       25, "950 164 296 78", 296, 78),
+    ("azMeterAg",   "AG Meter",   "mtr_autogain.png", 25, "34 164 508 78",   508, 78),
+    ("azMeterCorr", "Corr Meter", "mtr_corr.png",     25, "574 164 344 78",  344, 78),
+    ("azMeterGr",   "Glue GR",    "mtr_gr.png",       25, "950 164 296 78",  296, 78),
+    ("azMeterClip", "Clip Meter", "mtr_clip.png",     25, "1084 116 162 38", 162, 38),
 ]
 
 
@@ -191,7 +192,7 @@ def master_tab_component(page, style, table):
         remap=[("Data", p_match.handle)]
     ))
 
-    # 3 Live FilmStrip Telemetry Meters
+    # 4 Live FilmStrip Telemetry Meters
     for comp_name, param_name, _strip, _nf, mbounds, _w, _h in METERS:
         pm = table.lookup(param_name, UI_JSON)
         children.append(gen_ui.entry(
@@ -298,7 +299,7 @@ def main():
     for idx in range(4):
         defs.append(("azMacro%d" % idx, az_macro_component(idx, style)))
 
-    # Add 3 bespoke live telemetry FilmStrip meters
+    # Add 4 bespoke live telemetry FilmStrip meters (AG, Corr, Glue GR, Output Clip LED)
     for comp_name, _pname, strip_img, nfr, _mb, mw, mh in METERS:
         defs.append((comp_name, az_meter_component(strip_img, nfr, mw, mh)))
 

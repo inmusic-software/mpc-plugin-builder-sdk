@@ -82,10 +82,11 @@ Draw-Img $g "btn_ag_1_on.png"  242 116 82 38
 Draw-Img $g "btn_ag_2_off.png" 330 116 82 38
 Draw-Img $g "btn_match_on.png" 424 116 116 38
 
-# 3 Live Telemetry Meters (active realistic frames!)
-Draw-StripFrame $g "mtr_autogain.png" 25 12 34  164 508 78  # AUTO tracking @ 0 VU Green
-Draw-StripFrame $g "mtr_corr.png"     25 21 574 164 344 78  # +0.75 correlation Cyan/Green
-Draw-StripFrame $g "mtr_gr.png"       25 10 950 164 296 78  # 2.5 dB Side Glue GR Amber
+# 4 Live Telemetry Meters (active realistic frames!)
+Draw-StripFrame $g "mtr_autogain.png" 25 12 34   164 508 78  # AUTO tracking @ 0 VU Green
+Draw-StripFrame $g "mtr_corr.png"     25 21 574  164 344 78  # +0.75 correlation Cyan/Green
+Draw-StripFrame $g "mtr_gr.png"       25 10 950  164 296 78  # 2.5 dB Bus/Side Glue GR Amber
+Draw-StripFrame $g "mtr_clip.png"     25 4  1084 116 162 38  # -1.0 dB Output Clip Amber activity LED
 
 # 4 Giant Animated Bank 0 Macros
 $mXs    = @(32, 342, 652, 962)
@@ -181,14 +182,19 @@ $sculptSlots = @(
 Render-GridPreview "bg_sculpt.jpg" "sculpt_preview.png" $sculptSlots 4
 
 $utilitySlots = @(
+    @("knobBi",   "L/R Balance", "Center",  63),
+    @("knobUni",  "Phase Inv",   "Off",      0),
     @("knobUni",  "Sub HPF",     "25 Hz",   28),
+    @("knobUni",  "High LPF",    "19.0 kHz",88),
+
     @("knobUni",  "Mid Freq",    "420 Hz",  36),
     @("knobUni",  "High Freq",   "10 kHz",  84),
+    @("knobUni",  "Punch Glue",  "1.8 dB",  38),
     @("toggle",   "Safety Clip", "On",       1),
 
     @("toggle",   "EQP Active",  "On",       1),
     @("toggle",   "Enh Active",  "On",       1),
-    @("knobUni",  "Auto-Gain",   "Auto",    63),
+    @("knobUni",  "Auto-Gain",   "Lock",   126),
     @("toggle",   "Match Out",   "On",       1),
 
     @("knobUni",  "Voicing",     "Iron",    63),
@@ -196,6 +202,6 @@ $utilitySlots = @(
     @("knobBi",   "Output Trim", "-0.3 dB", 75),
     @("faderUni", "Mix",         "100%",   126)
 )
-Render-GridPreview "bg_utility.jpg" "utility_preview.png" $utilitySlots 3
+Render-GridPreview "bg_utility.jpg" "utility_preview.png" $utilitySlots 4
 
 Write-Host "Rendered master_preview.png, sculpt_preview.png, and utility_preview.png into $DocDir."

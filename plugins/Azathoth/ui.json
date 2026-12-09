@@ -38,9 +38,14 @@
     {
       "name": "UTILITY",
       "controls": [
+        { "param": "L/R Balance", "widget": "knob", "polarity": "bipolar" },
+        { "param": "Phase Inv",   "widget": "knob", "overlay": "menu" },
         { "param": "Sub HPF",     "widget": "knob" },
+        { "param": "High LPF",    "widget": "knob" },
+
         { "param": "Mid Freq",    "widget": "knob" },
         { "param": "High Freq",   "widget": "knob", "overlay": "menu" },
+        { "param": "Punch Glue",  "widget": "knob" },
         { "param": "Safety Clip", "widget": "switch" },
 
         { "param": "EQP Active",  "widget": "switch" },

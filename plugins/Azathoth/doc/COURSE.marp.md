@@ -5,7 +5,7 @@ paginate: true
 size: 16:9
 backgroundColor: "#101217"
 color: "#f4f1ea"
-footer: "PhilippeBack — Azathoth v1.0.0 Masterclass · 1-Slot Mastering & Bus Processor for Akai MPC"
+footer: "PhilippeBack — Azathoth v1.1.0 Masterclass · 1-Slot Mastering & Bus Processor for Akai MPC"
 style: |
   section {
     font-family: 'Segoe UI', 'Titillium Web', 'Roboto', system-ui, sans-serif;
@@ -282,26 +282,26 @@ style: |
 <!-- _class: lead -->
 ![bg opacity:0.28](../assets/bg_master.jpg)
 
-<div class="tag">STANDALONE MASTERING ACADEMY · v1.0.0</div>
+<div class="tag">STANDALONE MASTERING ACADEMY · v1.1.0</div>
 
 # AZATHOTH MASTERCLASS
 ## 1-Slot Mastering & Bus Processor for Akai MPC & MPC Sample
 
-**Mastering-Safe Auto-Gain · Pultec EQP-1A / MEQ-5 · Pre-Emphasized Permalloy Iron · Phase-Aligned Elliptical Mono-Maker · Side Glue & Dynamic Air · -0.3 dBFS Safety Clipper**
+**Input L/R & Phase · Persistent-LOCK Auto-Gain · Pultec EQP-1A / MEQ-5 + High LPF · Permalloy Iron · Elliptical Mono-Maker · Bus Punch Glue · Safety Clipper + Clip LED**
 
-*By PhilippeBack · UID `AZTH` · 12 RMS-Calibrated Presets · 0-Sample Latency · ~0.5% Desktop CPU*
+*By PhilippeBack · UID `AZTH` · 18 RMS-Calibrated Presets · 0-Sample Latency · ~0.6% Desktop CPU*
 
 ---
 
 # Course Roadmap — 7 Hands-On Modules
 
 1. **Mission Briefing & Installation** — Solving the 4 standalone MPC mastering bottlenecks in **1 insert slot**
-2. **End-to-End Signal Flow & Gain Staging** — Mastering-Safe `-18 dBFS` **Auto-Gain** (`OFF / AUTO / LOCK` + `MATCH OUT`)
-3. **The Nuclear Core: Pultec EQP-1A / MEQ-5 & Permalloy Iron** — Sub weight without mud + bass-weighted 1st-order **ADAA** harmonics
-4. **The Orbiting Halo: Zero-Phase M/S Enhancer** — `0.003°` **Elliptical Mono-Maker**, **Side Glue**, **Dynamic Air**, and **Trans/Sust Width**
-5. **The `MASTER` Console & Bidirectional Macros** — Live Q-Link performance (`WEIGHT / SPACE / IRON / MIX`), **3 Voicings**, **3 Live Meters**, and **Audition Matrix**
+2. **End-to-End Signal Flow & Gain Staging** — Input `L/R Balance` & `Phase Inv` + persistent-`LOCK` `-18 dBFS` **Auto-Gain** (`OFF / AUTO / LOCK` + `MATCH OUT`)
+3. **The Nuclear Core: Pultec EQP-1A / MEQ-5, High LPF & Permalloy Iron** — Sub weight without mud, anti-aliasing LPF + bass-weighted 1st-order **ADAA** harmonics
+4. **The Orbiting Halo & Bus Punch Glue** — `0.003°` **Elliptical Mono-Maker**, tracked-makeup **Side Glue**, **Dynamic Air**, fast-attack **Trans/Sust Width**, and SSL-style **Punch Glue**
+5. **The `MASTER` Console, Bidirectional Macros & Output Clip LED** — Live Q-Link performance (`WEIGHT / SPACE / IRON / MIX`), **3 Voicings**, **4 Live Meters**, and **Audition Matrix**
 6. **Strategic Placement & Psychoacoustic Guardrails** — Master Bus vs Drum/Synth/Bass Submixes, `DELTA` checking & ear-fatigue defense
-7. **The 12 RMS-Calibrated Presets, MPC Sample Knob FX, Lab Recipes & Troubleshooting**
+7. **The 18 RMS-Calibrated Presets, MPC Sample Knob FX, Lab Recipes & Troubleshooting**
 
 > **Core Metaphor:** *The immovable nuclear core locked dead-center (`Mono-Maker` + `Pultec Low` + `Permalloy Iron`) with the outer field orbiting wide around it (`Sustain Width` + `Side Glue` + `Dynamic Air`).*
 
@@ -322,10 +322,10 @@ Standalone Akai MPC tracks and master buses give you only **4 insert slots**. Co
 
 | Standalone MPC Bottleneck | How Azathoth Solves It |
 |---|---|
-| **4-Insert-Slot Tax** | Unites **EQP-1A/MEQ-5 → Permalloy Iron → M/S Enhancer → Safety Clipper** in **1 slot** (with independent `EQP Active` & `Enh Active` bypasses) |
-| **Gain-Staging Drift** | Built-in **-18 dBFS RMS Input Auto-Gain** (`OFF / AUTO / LOCK` + `MATCH OUT`) puts every preset in its nonlinear sweet spot |
+| **4-Insert-Slot Tax** | Unites **Input Trim/Ø → EQP/MEQ + High LPF → Permalloy Iron → M/S Enhancer → Bus Punch Glue → Safety Clipper** in **1 slot** |
+| **Gain-Staging Drift** | Built-in **-18 dBFS RMS Auto-Gain** with **persistent `LOCK`** across presets, Stop/Play, and saved MPC projects |
 | **Low-End Phase Smear** | **Elliptical Mono-Maker** pairs an LR2 Side HPF with an exact Mid All-Pass (**`0.003°`** error) and true hard bypass at `20 Hz` |
-| **Zero-Dependency Sovereignty** | **228 KB arm32 / 273 KB arm64**, `0.49%` desktop CPU (`~1.5–3%` ARMv7), zero latency, zero cloud activation |
+| **Zero-Dependency Sovereignty** | **243 KB arm32 / 286 KB arm64**, `0.62%` desktop CPU (`~2–3.5%` ARMv7), zero latency, zero cloud activation |
 
 ---
 
@@ -364,27 +364,27 @@ Standalone Akai MPC tracks and master buses give you only **4 insert slots**. Co
 
 ---
 
-# Inside the 9-Stage Signal Chain
+# Inside the 10-Stage Signal Chain (v1.1.0)
 
 ```text
-Stereo In (L, R) ─┬────────────────────────────► [Dry Tap] ──────────────────────────────────────────┐
-                  ▼                                                                                  │
-  [1. Mastering-Safe Auto-Gain]  (-18 dBFS RMS, 30 Hz Det HPF, -1 dBFS Peak Guard, -48 dBFS Freeze) │
-                  ▼                                                                                  │
-  [2. Pultec EQP-1A + MEQ-5 Hybrid EQ]  (Sub HPF -> Low Trick -> Mid Sculpt -> High Boost + Atten)  │
-                  ▼                                                        ◄── (EQP Active Bypass)   │
-  [3. Pre-Emphasized Permalloy Iron Drive] (105 Hz Pre -> 1st-Order ADAA -> -105 Hz De -> 12Hz DC)   │
-                  ▼                                                                                  │
-  [4. Zero-Phase M/S Side Space] (Side Glue -> Dynamic Air -> Trans/Sust Width) ◄─ (Enh Active)      │
-                  ▼                                                                                  │
-  [Optional Match Out (1 / AutoGain)] ──► [5. Phase-Coherent Parallel Dry/Wet Mix] ◄─────────────────┘
+Stereo In ─► [0. L/R Balance (±3 dB) & Phase Inv (Off/L/R/L+R)] ─┬────► [Dry Tap] ─────────────────┐
+                  ▼                                                                                │
+  [1. Persistent-LOCK Auto-Gain] (-18 dBFS RMS, 30 Hz HPF, -1 dBFS Peak Guard, survives Stop/Play) │
+                  ▼                                                                                │
+  [2. Pultec EQP/MEQ Hybrid EQ]  (Sub HPF + High LPF 12-22k -> Low Trick -> Mid -> High) ◄─ (EQP)  │
+                  ▼                                                                                │
+  [3. Pre-Emphasized Permalloy Iron Drive] (105 Hz Pre -> 1st-Order ADAA -> -105 Hz De -> DC Blk)  │
+                  ▼                                                                                │
+  [4a. Zero-Phase M/S Side Space] (Tracked Side Glue -> Dynamic Air -> Fast Trans/Sust)  ◄─ (Enh)  │
+                  ▼                                                                                │
+  [4b. Mid/Master Bus Punch Glue] (90 Hz SC HPF -> 15-30 ms Atk -> Dual SSL Auto-Rel -> 1.6-2.2:1) │
+                  ▼                                                                                │
+  [Optional Match Out (1/AG)] ─► [5. Parallel Mix] ◄───────────────────────────────────────────────┘
                   ▼
-  [6. Phase-Aligned Elliptical Mono-Maker] (20 Hz = True Hard Bypass | LR2 Side HPF + Mid 1st APF)
-                  ▼
-  [7. Output Trim (Param 0)] ─► [8. Safety Clipper (-0.3 dBFS)] ─► [9. Audition Matrix] ─► Out
+  [6. Phase-Aligned Mono-Maker] ─► [7. Output Trim] ─► [8. Safety Clip + Clip LED] ─► [9. Audition]
 ```
 
-> **Engineering Detail:** `Mono-Maker` runs **after** the parallel Dry/Wet mix (fade-bypassed at `Mix = 0%`). That keeps parallel buses (`BUS_Drums`, `FX_Smash`) **100% phase-coherent** with zero low-end cancellation!
+> **Engineering Detail:** `L/R Balance` & `Phase Inv` run **before** the Dry tap (zero parallel phase cancellation), while `Mono-Maker` runs **after** parallel `Mix`!
 
 ---
 
@@ -404,11 +404,11 @@ Stereo In (L, R) ─┬───────────────────
 </div>
 <div class="card">
 
-### The Pro `AUTO → LOCK` Workflow
+### The Pro `AUTO → LOCK` Workflow (Persistent!)
 1. Tap **`AUTO`** (green) and keep **`MATCH OUT`** lit (cyan) on Page 1.
-2. Play **2 bars of the loudest drop**.
-3. Watch the **7-LED Calibration Bar** settle on green **`0 VU`** (amber left = padding down, cyan right = lifting up, red leftmost = `CLIP!` > `-0.5 dBFS`).
-4. Tap **`LOCK`** (solid amber) — your macro dynamics and quiet-breakdown-to-drop impact stay **100% untouched**!
+2. Play **2 bars of the loudest drop** until the **7-LED Bar** hits green **`0 VU`**.
+3. Tap **`LOCK`** (solid amber) — your calibrated gain is now **pinned across every preset change, MPC Stop/Play, and saved MPC project** (`"AZTB"` chunk)!
+4. Browse `MST_Open`, `MST_Iron`, `PSY_Laser`, and `MST_Club_PA` freely — only tapping `AUTO` or `OFF` releases the lock!
 
 </div>
 </div>
@@ -527,29 +527,26 @@ A naive high-pass filter on the Side (`S`) channel rotates `S` phase relative to
 
 ---
 
-# Side Glue, Dynamic Air & Transient/Sustain Width
+# Side Glue, Dynamic Air, Fast Trans/Sust & Bus Punch Glue
 
 <div class="cols-3">
 <div class="card">
 
-### `Side Glue` (`0–6 dB`)
-- Soft-knee RMS/peak feed-forward compressor **strictly on Side (`S`)**.
-- Program-dependent release (`80 / 280 ms`) + unity **`0.72 dB/dB`** auto-makeup lifts quiet reverb & pad tails forward while taming wild stereo spikes.
-- Drives the live **Side Glue GR** meter on Page 1.
+### `Side Glue` & `Dynamic Air`
+- **Tracked Side Glue (`0–6 dB`):** Smoothly tracks actual average GR for cohesive tail bloom — **zero pre-boost on stereo snare hits**!
+- **Dynamic Air (`5–16 kHz`):** Fast `5 kHz` de-harshing detector ducks loud cymbals while pads shimmer open.
 
 </div>
 <div class="card-cyan">
 
-### `Dynamic Air` (`0..+6 dB`)
-- Selectable `5 / 8 / 10 / 12 / 16 kHz` parallel high-shelf **strictly on Side (`S`)**.
-- Fast **`5 kHz` HF de-harshing detector** ducks the boost automatically on loud cymbal/sibilance hits while keeping quiet passages shimmering wide and open!
+### Fast `Trans` vs `Sust Width`
+- **Asymmetric Slew (`1.5 ms` attack / `8–14 ms` release):** Immediately clamps wide snare cracks to `Trans Width` (`70–95%`) with **zero negative-phase overshoot** (`+0.83` measured snare correlation!), then blooms smoothly to `Sust Width`!
 
 </div>
 <div class="card-green">
 
-### `Trans` vs `Sust Width`
-- Dual envelope follower (`2/25 ms` vs `30/200 ms`) with **6–10 ms slew-rate limiter** (zero flutter even at 145 BPM!).
-- Pull **`Trans Width`** (`70–95%`) to lock kick/snare snap center while pushing **`Sust Width`** (`115–160%`) to bloom pads & reverbs wide!
+### `Punch Glue` (`0–6 dB`)
+- **SSL-Style Mid/Master Bus Glue (`UTILITY` Row 2):** `90 Hz` SC HPF + slow `15–30 ms` attack lets kick/snare snap punch through + **dual-stage Auto-Release** (`1.6–2.2:1`) welds dynamics cleanly before the Safety Clipper!
 
 </div>
 </div>
@@ -571,7 +568,7 @@ A naive high-pass filter on the Side (`S`) channel rotates `S` phase relative to
 ![h:385 center](master_preview.png)
 
 - **High-Contrast Anti-Smudge Design:** Matte obsidian steel + bone-white labels + thick luminous LED segments built specifically for glossy 7-inch MPC touchscreens under studio lights.
-- **Zero Menu Diving:** Every critical mastering switch (`Voicing`, `Audition`, `Auto-Gain`, `Match Out`) is a single-tap backlit hardware button right above the 3 live telemetry meters!
+- **4 Live Telemetry Meters (incl. `OUT CLIP` LED):** Auto-Gain 7-LED bar, Phase Correlation, combined `BUS + SIDE` Glue GR, and the **Amber (`0–2 dB`) / Red (`>2 dB`) Output Safety Clipper LED** (280 ms peak hold)!
 
 ---
 
@@ -582,7 +579,7 @@ All 3 performance macros default to **`100%`** (exact center detent = exact pres
 | Q-Link | Macro | Turn Left (`100% → 0%`) | Turn Right (`100% → 200%`) | `SCULPT` Knobs Moved Live |
 |---|---|---|---|---|
 | **Q1** | **`WEIGHT`** | Strips Pultec Low Boost/Atten cleanly to `0 dB` | Pushes deep Pultec low-end punch & tight dip | `Low Boost`, `Low Atten` |
-| **Q2** | **`SPACE`** | Collapses stereo field cleanly to **100% true mono** (`-176 dBFS` Side!) | Blooms wide holographic halo (**`+4.5 dB` Side lift**!) | `Sust Width`, `Trans Width`, `Side Glue`, `Dynamic Air` |
+| **Q2** | **`SPACE`** | Collapses stereo field cleanly to **100% true mono** (`-176 dBFS` Side!) | Blooms wide holographic halo (**`+4.1 dB` Side lift**!) | `Sust Width`, `Trans Width`, `Side Glue`, `Dynamic Air` |
 | **Q3** | **`IRON`** | Strips Permalloy saturation & Air crystal-clean | Drives warm bass-weighted Permalloy grit + open Air | `Iron Drive`, `Dynamic Air` |
 | **Q4** | **`MIX`** | `0%` true dry bypass | `100%` full processed mastering chain (`65–85%` for parallel drum/smash!) | `Mix` *(shared with `SCULPT`)* |
 
@@ -595,11 +592,11 @@ All 3 performance macros default to **`100%`** (exact center detent = exact pres
 <div class="cols">
 <div class="card">
 
-### 3 Calibrated Voicings (`0.05 dB` Spread!)
+### 3 Calibrated Voicings (`0.03 dB` Spread!)
 Flip live on Page 1 with zero volume jump:
-- **`MASTER` (Cyan):** Ultra-wide Q (`0.72`), `12 kHz` High Atten, subtle Iron bias (`0.10`), smooth `30 ms` Side Glue.
-- **`IRON` (Amber):** Tighter console dip (`0.90`), warm `8.5 kHz` High Atten, rich Permalloy 2nd-harmonic bias (`0.30`), `18 ms` Side Glue.
-- **`CLUB` (Green):** Laser low-mid carve (`1.05`), punchy `8 ms` Side Glue (`2.6:1`), fast `6 ms` transient slew for club PAs & psytrance!
+- **`MASTER` (Cyan):** Wide Q (`0.72`), `12 kHz` High Atten, subtle Iron (`0.10`), `30 ms` Side/Punch Glue (`1.6:1`).
+- **`IRON` (Amber):** Tighter dip (`0.90`), `8.5 kHz` High Atten, rich Permalloy bias (`0.30`), `22 ms` Punch Glue (`2.0:1`).
+- **`CLUB` (Green):** Laser low-mid carve (`1.05`), punchy `8 ms` Side Glue & `15 ms` Punch Glue (`2.2:1`) for club PAs & psytrance!
 
 </div>
 <div class="card-cyan">
@@ -617,12 +614,13 @@ Flip live on Page 1 with zero volume jump:
 ---
 
 <!-- _class: img-slide -->
-# Page 3 (`UTILITY`) — Fine Frequencies, Bypasses & Safety
+# Page 3 (`UTILITY`) — Input, High LPF, Punch Glue & Routing
 
-![h:385 center](utility_preview.png)
+![h:350 center](utility_preview.png)
 
-- **Row 1 (`TONE`):** `Sub HPF` (`Off..120 Hz` pre-EQP rumble filter) · `Mid Freq` (`200..4000 Hz`) · `High Freq` (`3..16 kHz`) · `Safety Clip` (`-0.3 dBFS` ceiling, linear below `-2.16 dBFS`!)
-- **Row 2 (`STAGE`):** Independent clickless **`EQP Active`** (EQP + Iron) and **`Enh Active`** (M/S Enhancer) toggles for surgical A/B checks · `Auto-Gain` · `Match Out`
+- **Row 1 (`INPUT`):** `L/R Balance` (`±3 dB`) · `Phase Inv` (`Off/L/R/L+R`) · `Sub HPF` (`Off..120`) · `High LPF` (`12–22k / Off`)
+- **Row 2 (`BUS`):** `Mid Freq` (`200–4k`) · `High Freq` (`3–16k`) · **`Punch Glue`** (`Off..6 dB` SSL bus glue) · `Safety Clip` (`-0.3 dBFS`)
+- **Rows 3–4 (`STAGE` / `ROUTE`):** `EQP Active` · `Enh Active` · `Auto-Gain` · `Match Out` · `Voicing` · `Audition` · `Output Trim` · `Mix`
 
 ---
 
@@ -639,10 +637,10 @@ Flip live on Page 1 with zero volume jump:
 
 | Placement | Insert Slot | Recommended Presets | Strategic Goal |
 |---|---|---|---|
-| **1. Master Bus** *(Primary)* | Slot 3 or 4 *(after surgical EQ/comp, before brickwall limiter)* | `MST_Open`, `MST_Iron`, `PSY_Laser`, `PSY_Wide` | Final analog glue, phase-locked club low end, open stereo sheen, `-0.3 dBFS` safety ceiling |
+| **1. Master Bus** *(Primary)* | Slot 3 or 4 *(after surgical EQ/comp, before brickwall limiter)* | `MST_Open`, `MST_Iron`, `MST_Club_PA`, `PSY_Laser`, `PSY_Dark_Forest` | Final analog glue, phase-locked club low end, open stereo sheen, `-0.3 dBFS` safety ceiling |
 | **2. Drum Bus** | Submix Slot 1–2 | `BUS_Drums`, `HH_SP1200`, `FX_Smash` | Kick punch (`+4.5 / 3.5 @ 60 Hz`), centered snare snap (`Trans 80%`), wide glued cymbal/room tails (`85%` parallel mix) |
-| **3. Synth / FX Bus** | Submix Slot 1–2 | `BUS_Synths`, `SYN_Tape_80s`, `PSY_Wide` | Carve low-mid mud (`Low Atten 2.0 @ 100 Hz`, `180 Hz` Mono-Maker) while wrapping wide airy synth halos around the center |
-| **4. Bass / 808 Bus** | Track / Submix | `BUS_Bass`, `PSY_Laser` | Lock sub dead-center (`140–220 Hz` Mono-Maker) + Permalloy Iron 2nd/3rd harmonics so 808s cut through phones & club rigs |
+| **3. Synth / FX / Pad Bus** | Submix Slot 1–2 | `BUS_Synths`, `BUS_Inst_Pocket`, `AMB_Abyss_Halo`, `SYN_Tape_80s` | Carve low-mid mud or a `-2 dB @ 2.4 kHz` vocal/lead pocket while wrapping wide airy synth halos around the center |
+| **4. Bass / 808 / Rescue** | Track / Submix | `BUS_Bass`, `HH_808_Translate`, `UTL_DeHarsh_Fix` | Lock sub dead-center (`130–220 Hz`) + Iron 2nd/3rd harmonics for small speakers, or tame brittle highs at `3.2 / 8 kHz` |
 
 ---
 
@@ -668,29 +666,45 @@ Flip live on Page 1 with zero volume jump:
 
 <div class="tag">MODULE 7</div>
 
-# The 12 Calibrated Presets, MPC Sample & Labs
+# The 18 Calibrated Presets, MPC Sample & Labs
 
 ---
 
 <!-- _class: compact -->
-# 12 RMS-Calibrated Presets (`0.10 dB` Spread)
+# 18 RMS-Calibrated Presets — Part 1: Core & Bus (0–8)
 
-All 12 programs are calibrated via `calibrate_presets.py` to **-14.0 dBFS unity (`-14.04..-13.94 dBFS`)**, peaks `< -1.46 dBFS`, and `-200.0 dBFS` silence floors:
+All 18 programs are calibrated via `calibrate_presets.py` to **-14.0 dBFS unity (`0.11 dB` spread, `-14.05..-13.94 dBFS`)**, peaks `< -1.68 dBFS`, `-200 dBFS` silence:
 
 | # | Preset | Voicing | Key Signature | Best Role |
 |---:|---|---|---|---|
-| **0** | **`MST_Open`** *(MPC Sample Default)* | `MASTER` | `+1.5/0.5 @ 60`, `10%` Iron, `80 Hz` Mono, `+2.5 dB` Air | Transparent mastering glass sheen |
-| **1** | **`INIT_Flat`** | `MASTER` | All `0 dB`, `Mono-Maker Off`, `Auto-Gain Off` | True null (`-166 dBFS` in `DELTA`) starting template |
-| **2** | **`MST_Iron`** | `IRON` | `+2.5/1.5 @ 60`, `35%` Iron, `100 Hz` Mono, `2.5 dB` Glue | Heavy analog console cohesion |
-| **3** | **`PSY_Laser`** | `CLUB` | `+4.0/3.5 @ 60`, `-1.5 @ 320`, `140 Hz` Mono, `85/120%` | Rolling 16th psytrance bassline clarity |
-| **4** | **`PSY_Wide`** | `CLUB` | `160 Hz` Mono, `145%` Sust, `3.5 dB` Glue, `+3.5 @ 16k` | Massive 3D psychedelic leads, zaps & tails |
-| **5** | **`BUS_Drums`** | `IRON` | `+4.5/3.5 @ 60`, `40%` Iron, `80/115%`, **`85%` Mix** | Snappy centered drums + wide room shimmer |
-| **6** | **`BUS_Bass`** | `CLUB` | `+3.0/1.5 @ 60`, `45%` Iron, `220 Hz` Mono, `70/85%` | Laser-tight mono bass + 2nd-harmonic growl |
-| **7** | **`BUS_Synths`** | `MASTER` | `45 Hz` HPF, `0/2.0 @ 100`, `180 Hz` Mono, `140%` Sust | Carves mud & wraps airy synth halo around mix |
-| **8** | **`HH_SP1200`** | `IRON` | `+4.0/2.0 @ 100`, `3.5 dB` Hi Atten, `60%` Iron grit | Dusty boom-bap knock with rolled-off vintage highs |
-| **9** | **`SYN_Tape_80s`** | `IRON` | `+3.0/1.5 @ 60`, `45%` Iron, `90 Hz` Mono, `125%` Sust | Warm neon synthwave sheen & glued tails |
-| **10** | **`FX_Smash`** | `IRON` | `85%` Iron, `5.0 dB` Glue, `135%` Sust, **`65%` Mix** | Parallel industrial / darkpsy bus destruction |
-| **11** | **`UTL_Mono_Check`** | `MASTER` | `Audition = Mono`, EQP & Enh bypassed, Clip Off | Zero-coloration mono & phase verification |
+| **0** | **`MST_Open`** *(MPC Sample Default)* | `MASTER` | `10k` High + `16k` Air, `10%` Iron, `0.8 dB` Punch, `80 Hz` Mono | Transparent mastering glass sheen |
+| **1** | **`INIT_Flat`** | `MASTER` | All `0 dB`, `SafeClip / Mono / Punch / LPF Off` | Bit-exact `-200 dBFS` Delta null at all levels |
+| **2** | **`MST_Iron`** | `IRON` | `+2.5/1.5 @ 60`, `35%` Iron, `1.8 dB` Punch, `100 Hz` Mono | Heavy analog console cohesion |
+| **3** | **`PSY_Laser`** | `CLUB` | `+4.0/3.5 @ 60`, `2.2 dB` Punch, `140 Hz` Mono, `20k` LPF | Rolling 16th psytrance bassline clarity |
+| **4** | **`PSY_Wide`** | `CLUB` | `160 Hz` Mono, `145%` Sust, `3.5 dB` Side, `1.0 dB` Punch | Massive 3D psychedelic leads, zaps & tails |
+| **5** | **`BUS_Drums`** | `IRON` | `+4.5/3.5 @ 60`, `40%` Iron, **`2.8 dB` Punch**, `85%` Mix | Snappy centered drums + SSL bus glue |
+| **6** | **`BUS_Bass`** | `CLUB` | `+3.0/1.5 @ 60`, `45%` Iron, `220 Hz` Mono, `18k` LPF | Laser-tight mono bass + 2nd-harmonic growl |
+| **7** | **`BUS_Synths`** | `MASTER` | `45 Hz` HPF, `8k` High + `16k` Air, `180 Hz` Mono, `140%` Sust | Carves mud & wraps airy synth halo |
+| **8** | **`HH_SP1200`** | `IRON` | `+4.0/2.0 @ 100`, `60%` Iron, `2.5 dB` Punch, **`15.5k` LPF** | Dusty boom-bap knock, vintage 12-bit highs |
+
+---
+
+<!-- _class: compact -->
+# 18 RMS-Calibrated Presets — Part 2: Specialized & Utility (9–17)
+
+Covering **sub-30 Hz PA translation**, **darkpsy velvet**, **808 harmonics**, **inverse ambient bloom**, **vocal/lead pocket carving**, and **de-harshing rescue**:
+
+| # | Preset | Voicing | Key Signature | Best Role |
+|---:|---|---|---|---|
+| **9** | **`SYN_Tape_80s`** | `IRON` | `+3.0/1.5 @ 60`, `45%` Iron, `1.5 dB` Punch, `18.5k` LPF | Warm neon synthwave sheen & glued tails |
+| **10** | **`FX_Smash`** | `IRON` | `85%` Iron, `3.5 dB` Punch, `5.0 dB` Side, `65%` Mix | Parallel industrial / darkpsy destruction |
+| **11** | **`UTL_Mono_Check`** | `MASTER` | `Audition = Mono`, EQP/Enh/Punch/Clip Off | Zero-coloration mono & phase verification |
+| **12** | **`MST_Club_PA`** | `CLUB` | `28 Hz` HPF + `30 Hz` lift, `85%` Trans, `3.5 dB` Side, `2.2 dB` Punch | Big-system club/techno PA translation |
+| **13** | **`PSY_Dark_Forest`** | `IRON` | `50%` Iron, `280 Hz` body, `2.5 dB @ 8k` roll-off, `18k` LPF | Dense darkpsy/forest velvet weight |
+| **14** | **`HH_808_Translate`** | `CLUB` | `30 Hz` HPF + `30 Hz` lift, `42%` Iron, `130 Hz` Mono, `2.0 dB` Punch | Deep 808 authority on small monitors |
+| **15** | **`AMB_Abyss_Halo`** | `MASTER` | **`75%` recessed attacks** + **`170%` sustain**, `4.0 dB` Side, `Clip Off` | Stationary wide stereo curtain for pads/drones |
+| **16** | **`BUS_Inst_Pocket`** | `MASTER` | **`-2.0 dB @ 2.4 kHz` pocket**, `160 Hz` Mono, `135%` Sust | Opens center space for vocals/vocoders/leads |
+| **17** | **`UTL_DeHarsh_Fix`** | `IRON` | **`-2 dB @ 3.2k`**, `3 dB @ 8k` shelf, `16.5k` LPF, `35%` Iron | Corrective rescue for brittle digital mixes |
 
 ---
 
@@ -728,7 +742,7 @@ All 12 programs are calibrated via `calibrate_presets.py` to **-14.0 dBFS unity 
 | Symptom | Root Cause & Instant Fix |
 |---|---|
 | **Mix sounds weirdly thin, hollow, or quiet** | Left **`AUDITION MATRIX`** on `SIDE` or `DELTA`. Tap **`STEREO`** in the top-right header of Page 1. |
-| **`SPACE` seems subtle on a single track** | Check if the source is strictly mono (`L == R`, so `S = 0`). Test on a stereo loop/bus — `0%` collapses to mono (`-176 dBFS` Side) and `200%` lifts Side `+4.5 dB` while moving `SCULPT` knobs live! |
+| **`SPACE` seems subtle on a single track** | Check if the source is strictly mono (`L == R`, so `S = 0`). Test on a stereo loop/bus — `0%` collapses to mono (`-176 dBFS` Side) and `200%` lifts Side `+4.1 dB` while moving `SCULPT` knobs live! |
 | **Quiet breakdown rises in volume unexpectedly** | `Auto-Gain` is in `AUTO` with `Match Out = Off`. Keep **`MATCH OUT`** lit (cyan), or play 2 bars of the drop and tap **`LOCK`**. |
 | **Tightly phase-aligned psy kick/bass peaks rise slightly** | All-pass phase rotation from `Mono-Maker`. Turn **`Mono-Maker`** all the way down to **`Off` (`20 Hz`)** for true bit-exact hard bypass. |
 | **Plugin hidden on MPC after deploy** | Verify **MPC OS 3.10.1+**, enable **Preferences → Enhancements (Beta) → External Plugin Support**, restart MPC. If a removable SD card is mounted `noexec`, install on internal storage (`az01-internal-sd`). |
@@ -738,12 +752,12 @@ All 12 programs are calibrated via `calibrate_presets.py` to **-14.0 dBFS unity 
 <!-- _class: lead -->
 ![bg opacity:0.28](../assets/bg_sculpt.jpg)
 
-<div class="tag-cyan">AZATHOTH v1.0.0 · MASTERING READY</div>
+<div class="tag-cyan">AZATHOTH v1.1.0 · MASTERING READY</div>
 
 # Nuclear Core Locked. Halo Wide Open.
 
-- **1-Slot Consolidation:** Auto-Gain → Pultec EQP/MEQ → Pre-Emphasized ADAA Iron → M/S Enhancer → `-0.3 dBFS` Safety Clipper
-- **Measured Precision:** `0.003°` Mono-Maker M/S phase lock · `0.05 dB` Voicing match · `0.10 dB` RMS preset spread · `0.49%` desktop CPU
+- **1-Slot Consolidation:** Input L/R & Ø → Persistent-LOCK Auto-Gain → Pultec EQP/MEQ + High LPF → ADAA Iron → M/S Enhancer → Bus Punch Glue → Safety Clipper + Clip LED
+- **Measured Precision:** `0.003°` Mono-Maker phase lock · `0.03 dB` Voicing match · `0.11 dB` RMS spread (18 presets) · `+0.83` snare corr · `0.62%` desktop CPU
 - **Non-Destructive Bidirectional Macros:** `WEIGHT / SPACE / IRON` project live onto `SCULPT` knobs with `0.000000` round-trip (`"AZTB"`)
 - **Zero-Latency & Zero-DRM:** Built natively for standalone Akai MPC (`arm32` + `arm64`) & MPC Sample Knob FX
 
