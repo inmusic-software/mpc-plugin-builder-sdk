@@ -9,6 +9,7 @@ dist/
 plugins/*
 !plugins/.gitkeep
 !plugins/Octaver/
+!plugins/Azathoth/
 
 # Python
 __pycache__/

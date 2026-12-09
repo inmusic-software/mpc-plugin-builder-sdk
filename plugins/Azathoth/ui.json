@@ -1,0 +1,58 @@
+{
+  "kit": { "theme": "amber", "accent": "ffff9a1f" },
+  "qlinkGroups": "rows",
+  "pages": [
+    {
+      "name": "MASTER",
+      "controls": [
+        { "param": "WEIGHT", "widget": "knob", "polarity": "bipolar" },
+        { "param": "SPACE",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "IRON",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Mix",    "widget": "knob", "polarity": "unipolar" }
+      ]
+    },
+    {
+      "name": "SCULPT",
+      "controls": [
+        { "param": "Low Boost",   "widget": "knob" },
+        { "param": "Low Atten",   "widget": "knob" },
+        { "param": "Low Freq",    "widget": "knob", "overlay": "menu" },
+        { "param": "Mid Sculpt",  "widget": "knob", "polarity": "bipolar" },
+
+        { "param": "High Boost",  "widget": "knob" },
+        { "param": "High Q",      "widget": "knob", "overlay": "menu" },
+        { "param": "High Atten",  "widget": "knob" },
+        { "param": "Iron Drive",  "widget": "knob" },
+
+        { "param": "Mono-Maker",  "widget": "knob" },
+        { "param": "Sust Width",  "widget": "knob" },
+        { "param": "Trans Width", "widget": "knob", "polarity": "bipolar" },
+        { "param": "Side Glue",   "widget": "knob" },
+
+        { "param": "Dynamic Air", "widget": "knob" },
+        { "param": "Air Freq",    "widget": "knob", "overlay": "menu" },
+        { "param": "Mix",         "widget": "fader" },
+        { "param": "Output Trim", "widget": "knob", "polarity": "bipolar" }
+      ]
+    },
+    {
+      "name": "UTILITY",
+      "controls": [
+        { "param": "Sub HPF",     "widget": "knob" },
+        { "param": "Mid Freq",    "widget": "knob" },
+        { "param": "High Freq",   "widget": "knob", "overlay": "menu" },
+        { "param": "Safety Clip", "widget": "switch" },
+
+        { "param": "EQP Active",  "widget": "switch" },
+        { "param": "Enh Active",  "widget": "switch" },
+        { "param": "Auto-Gain",   "widget": "knob", "overlay": "menu" },
+        { "param": "Match Out",   "widget": "switch" },
+
+        { "param": "Voicing",     "widget": "knob", "overlay": "menu" },
+        { "param": "Audition",    "widget": "knob", "overlay": "menu" },
+        { "param": "Output Trim", "widget": "knob", "polarity": "bipolar" },
+        { "param": "Mix",         "widget": "fader" }
+      ]
+    }
+  ]
+}

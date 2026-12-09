@@ -1,0 +1,28 @@
+{
+  "name": "Azathoth",
+  "manufacturer": "PhilippeBack",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "AZTH",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Azathoth",
+  "knobs": [
+    { "parameter": 1, "label": "Weight" },
+    { "parameter": 2, "label": "Space" },
+    { "parameter": 3, "label": "Iron" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 5, "label": "Voicing" },
+    { "parameter": 17, "label": "MonoHz" },
+    { "parameter": 4, "label": "Mix" }
+  ],
+  "file32": "VST/azathoth-arm32.so",
+  "file64": "VST/azathoth-arm64.so",
+  "description": "Azathoth v1.0.0 — 1-slot standalone mastering & bus processor for Akai MPC and MPC Sample: Mastering-Safe -18 dBFS Input Auto-Gain (OFF/AUTO/LOCK + Peak Guard + Matched Output), Pultec EQP-1A/MEQ-5 hybrid EQ, Pre-Emphasized ADAA Permalloy Iron transformer drive, zero-phase M/S enhancer (phase-aligned elliptical Mono-Maker with true bypass, Side Glue compressor, Dynamic Air de-harshing shelf, slew-limited Transient/Sustain width), -0.3 dBFS Safety Clipper, Audition Matrix, 3 live filmstrip meters, and 12 RMS-calibrated mastering presets.",
+  "author": "PhilippeBack",
+  "url": "",
+  "license": "MIT"
+}
