@@ -407,7 +407,6 @@ public:
     const PluginInfo& info() const { return info_; }
     double sampleRate() const { return sampleRate_; }
     int    maxBlockSize() const { return blockSize_; }
-    bool   isBulkLoading() const { return bulkLoading_; }
 
     // ----- glue, used by the dispatcher below (do not call yourself) -------
     AEffect* effect_ = nullptr;

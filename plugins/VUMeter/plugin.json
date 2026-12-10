@@ -1,0 +1,28 @@
+{
+  "name": "VUMeter",
+  "manufacturer": "PhilippeBack",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "PQff",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "VU Meter",
+  "knobs": [
+    { "parameter": 0, "label": "Trim" },
+    { "parameter": 4, "label": "Filter" },
+    { "parameter": 9, "label": "Mono" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 1, "label": "Ref dB" },
+    { "parameter": 5, "label": "Audition" },
+    { "parameter": 10, "label": "Dim -20" }
+  ],
+  "file32": "VST/vumeter-arm32.so",
+  "file64": "VST/vumeter-arm64.so",
+  "description": "Klanghelm-class standalone VU / PPM / Phase Correlation / Crest Factor metering and monitor utility for Akai MPC.",
+  "author": "PhilippeBack",
+  "url": "",
+  "license": "MIT"
+}
