@@ -1,0 +1,28 @@
+{
+  "name": "Vocoder",
+  "manufacturer": "PhilippeBack",
+  "version": "2.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Voc1",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Vocoder",
+  "knobs": [
+    { "parameter": 4, "label": "Formant" },
+    { "parameter": 12, "label": "Root" },
+    { "parameter": 2, "label": "Mix" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 13, "label": "Chord" },
+    { "parameter": 34, "label": "Cylon" },
+    { "parameter": 1, "label": "Mode" }
+  ],
+  "file32": "VST/vocoder-arm32.so",
+  "file64": "VST/vocoder-arm64.so",
+  "description": "Cylon 16-band 4th-order Cytomic TPT SVF channel vocoder v2.0.0 for standalone MPC and MPC Sample: L->R / R->L / Internal / Self modes, diatonic pitch-tracking harmonizer, 4-chord progression stepper, Hard-Sync & FM 2-Op waves, broadband sub, VP-330 ensemble chorus, Cylon ring mod + stereo visor pan, stutter chopper, and 8 animated Cylon robot performance macros.",
+  "author": "PhilippeBack",
+  "url": "",
+  "license": "MIT"
+}

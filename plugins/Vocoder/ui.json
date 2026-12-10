@@ -1,0 +1,111 @@
+{
+  "kit": { "theme": "mpc-red", "accent": "ffff1e28" },
+  "style": {
+    "background": "ff18191c",
+    "text": "fff0f2f5",
+    "muted": "ff9aa0a8"
+  },
+  "qlinkGroups": "columns",
+  "pages": [
+    {
+      "name": "MACROS",
+      "background": "bg_macros.png",
+      "controls": [
+        { "param": "CYLON",     "widget": "knob" },
+        { "param": "ANGEL",     "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "VP CHORUS", "widget": "knob" },
+        { "param": "WOBBLE",    "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "CLARITY",   "widget": "knob" },
+        { "param": "ALIEN",     "widget": "knob" },
+        "empty",
+        "empty",
+
+        { "param": "MONSTER",   "widget": "knob" },
+        { "param": "STUTTER",   "widget": "knob" },
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "VOCODER",
+      "background": "bg_vocoder.png",
+      "controls": [
+        { "param": "Makeup",    "widget": "knob" },
+        { "param": "Formant",   "widget": "knob", "polarity": "bipolar" },
+        { "param": "Attack",    "widget": "knob" },
+        "empty",
+
+        { "param": "Mix",       "widget": "fader" },
+        { "param": "Band W",    "widget": "knob" },
+        { "param": "Release",   "widget": "knob" },
+        "empty",
+
+        { "param": "Volume",    "widget": "fader" },
+        { "param": "Width",     "widget": "knob" },
+        { "param": "Sibilance", "widget": "knob" },
+        "empty",
+
+        { "param": "Mode",      "widget": "knob", "overlay": "menu" },
+        { "param": "Freeze",    "widget": "switch" },
+        { "param": "Sib Mode",  "widget": "knob", "overlay": "menu" },
+        "empty"
+      ]
+    },
+    {
+      "name": "CARRIER",
+      "background": "bg_carrier.png",
+      "controls": [
+        { "param": "Root",      "widget": "knob" },
+        { "param": "Wave",      "widget": "knob", "overlay": "menu" },
+        { "param": "Pitch Trk", "widget": "knob", "overlay": "menu" },
+        "empty",
+
+        { "param": "Chord",     "widget": "knob", "overlay": "menu" },
+        { "param": "Pulse W",   "widget": "knob" },
+        { "param": "Glide",     "widget": "knob" },
+        "empty",
+
+        { "param": "Fine",      "widget": "knob", "polarity": "bipolar" },
+        { "param": "Sub",       "widget": "fader" },
+        { "param": "Prog",      "widget": "knob", "overlay": "menu" },
+        "empty",
+
+        { "param": "Detune",    "widget": "knob" },
+        { "param": "Noise",     "widget": "fader" },
+        { "param": "Prog Adv",  "widget": "knob", "overlay": "menu" },
+        "empty"
+      ]
+    },
+    {
+      "name": "FX & MOD",
+      "background": "bg_fx.png",
+      "controls": [
+        { "param": "Depth",     "widget": "knob" },
+        { "param": "LFO Rate",  "widget": "knob", "overlay": "menu" },
+        { "param": "Ring Mod",  "widget": "fader" },
+        { "param": "Car Drive", "widget": "knob" },
+
+        { "param": "Tilt",      "widget": "knob", "polarity": "bipolar" },
+        { "param": "LFO Form",  "widget": "knob", "polarity": "bipolar" },
+        { "param": "Ring Hz",   "widget": "knob" },
+        { "param": "Visor Pan", "widget": "knob" },
+
+        { "param": "Gate",      "widget": "knob" },
+        { "param": "Ensemble",  "widget": "knob", "overlay": "menu" },
+        { "param": "Chop Mix",  "widget": "fader" },
+        { "param": "LFO Vib",   "widget": "knob" },
+
+        { "param": "Matrix",    "widget": "knob", "overlay": "menu" },
+        { "param": "Ens Mix",   "widget": "fader" },
+        { "param": "Chop Rate", "widget": "knob", "overlay": "menu" },
+        "empty"
+      ]
+    }
+  ]
+}
