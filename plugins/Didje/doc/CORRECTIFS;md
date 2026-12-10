@@ -1,0 +1,22 @@
+Correctifs DSP Didje.cpp
+Correctifs DSP pour Didje.cpp
+
+1.  Séparation Sub et Formants (100 % wet)
+    Problème : 45 % du signal brut fuient après les formants et noient les voyelles.
+    Action : Ajouter un passe-bas OnePoleLP à 160 Hz sur boreOut pour extraire subDrone. Calculer upperHarmonics = boreOut - subDrone et l'envoyer à 100 % wet dans formants_.process() sans aucun mix dry. Recombiner : vocalMono = subDrone * 1.15f + formantsOut * 1.4f.
+
+2.  Guide d'onde fermé-ouvert (Bore)
+    Problème : Le feedback positif à période complète crée un filtre en peigne qui lutte contre l'oscillateur, et le bloqueur DC dans la boucle déphase la fondamentale.
+    Action : Passer le délai à une demi-période (0.5f * sr_ / droneHz - lpPhaseDelaySamples). Utiliser un feedback négatif (fastTanh(exciter * 0.45f - dcClean * boreFbGain)) pour renforcer les harmoniques impaires. Baisser boreFbGain entre 0.45f et 0.65f. Sortir boreDcBlocker_ de la boucle de feedback.
+
+3.  Excitateur Lip-Reed et routage du Toot
+    Problème : Le toot (2.828x) mélangé avant la saturation asymétrique crée une intermodulation métallique.
+    Action : Supprimer sawOsc_ ou la limiter à 15 % et garder une impulsion étroite (curPulsePw_ entre 0.06f et 0.14f). Sortir tootWave du waveshaper principal, lui donner sa propre saturation douce et le mixer après le bore en atténuant légèrement le bourdon sur tootTransient_.
+
+4.  Largeur stéréo sans filtrage en peigne
+    Problème : widthDelay_ à 0.55 ms annule les graves en mono.
+    Action : Supprimer widthDelay_. Laisser subDrone strictement mono au centre. Instancier deux bancs de formants (L et R) et décaler F2 et F3 du canal droit de +3 % à +5 % selon width01.
+
+5.  Forme du Wobble LFO
+    Problème : La sinusoïde symétrique donne un effet auto-wah plat.
+    Action : Remplacer par une enveloppe asymétrique et percussive, comme pow(0.5f * (wobbleVal + 1.0f), 2.5f) ou une rampe descendante pour imiter l'articulation de la langue et des joues.
