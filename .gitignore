@@ -9,6 +9,10 @@ dist/
 plugins/*
 !plugins/.gitkeep
 !plugins/Vocoder/
+!plugins/Octaver/
+!plugins/Azathoth/
+!plugins/Mushin/
+!plugins/Didje/
 
 # Python
 __pycache__/
@@ -17,3 +21,6 @@ __pycache__/
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# Local environment config
+.env
