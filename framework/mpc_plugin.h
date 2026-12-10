@@ -407,6 +407,7 @@ public:
     const PluginInfo& info() const { return info_; }
     double sampleRate() const { return sampleRate_; }
     int    maxBlockSize() const { return blockSize_; }
+    bool   isBulkLoading() const { return bulkLoading_; }
 
     // ----- glue, used by the dispatcher below (do not call yourself) -------
     AEffect* effect_ = nullptr;
@@ -564,6 +565,7 @@ public:
         for (int k = 0; k < numParams() && k < (int)p.plainValues.size(); ++k) set(k, p.plainValues[(size_t)k]);
         bulkLoading_.store(false, std::memory_order_relaxed);
         stateLoadPending_.store(true, std::memory_order_release);
+        if (prepared_) requestDisplayUpdate();
     }
 
     std::string displayText(int i)
