@@ -27,6 +27,19 @@ Options: `--target native|arm32|arm64|desktop|all`, `--debug`, `--no-ui`, `--no-
 - `Content/` goes with the plugin (inside the bundle's `Contents/Resources` on macOS), and `mpc_resources.h` finds it there.
 - The desktop build is for a quick listen and for hosts like Reaper; many current hosts have dropped VST2, so check yours. The Windows and Linux outputs are cross-compile-checked only; the macOS bundle has been run through `host_sim`.
 
+## Project-local compiler options
+
+Projects may add `mpc-build.json` beside `plugin.json` to supply compiler options needed by their source tree. This keeps project-specific settings out of the SDK and runtime plugin manifest.
+
+```json
+{
+  "cxxStd": "c++20",
+  "includeDirs": ["external/DspLibrary/include"]
+}
+```
+
+`cxxStd` replaces the default C++17 standard flag. `includeDirs` adds project-relative include paths to native and MPC cross-compiles. Existing projects without this file keep the default configuration.
+
 ## Toolchain: zig (default, recommended)
 
 The SDK uses [Zig](https://ziglang.org) as a cross compiler because it is a single download that works the same on macOS, Windows and Linux, needs no Docker, no sysroots, and can target a specific glibc version. `zig c++` is Clang under the hood. The C++ runtime (LLVM's libc++) is linked statically, so the resulting `.so` depends only on the C library that every MPC has.

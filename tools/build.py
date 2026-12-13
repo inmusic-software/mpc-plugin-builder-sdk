@@ -382,6 +382,15 @@ class Builder:
             flags.append("-g")
         flags.append("-I" + FRAMEWORK_DIR)
         flags.append("-I" + os.path.join(self.project, "src"))
+        # Optional project-local compiler settings stay out of the runtime manifest.
+        config = os.path.join(self.project, "mpc-build.json")
+        if os.path.isfile(config):
+            with open(config, encoding="utf-8") as source:
+                options = json.load(source)
+            if options.get("cxxStd"):
+                flags = ["-std=" + options["cxxStd"] if f == "-std=c++17" else f for f in flags]
+            for directory in options.get("includeDirs", []):
+                flags.append("-isystem" + os.path.normpath(os.path.join(self.project, directory)))
         for d in self.args.define or []:
             flags.append("-D" + d)
         return flags
