@@ -993,14 +993,21 @@ static int runState(const std::string& path)
         if (n > 0 && ptr) base.assign((const uint8_t*)ptr, (const uint8_t*)ptr + n);
     }
     const int numParams = e->numParams;
-    char* line = nullptr;
-    size_t cap = 0;
-    ssize_t len;
+    auto readLine = [](std::FILE* f, std::string& out) -> bool {
+        out.clear();
+        char buf[4096];
+        while (std::fgets(buf, sizeof(buf), f))
+        {
+            out.append(buf);
+            if (!out.empty() && out.back() == '\n') return true;
+        }
+        return !out.empty();
+    };
+    std::string text;
     int status = 0;
-    // getline needs <stdio.h>; lines can be long (a chunk is a few KB)
-    while ((len = getline(&line, &cap, stdin)) >= 0)
+    // lines can be long (a chunk is a few KB); read in chunks so it works on Windows as well as POSIX
+    while (readLine(stdin, text))
     {
-        std::string text(line, (size_t)len);
         while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
         if (text.empty()) continue;
         if (!base.empty()) disp(e, effSetChunk, 0, (VstIntPtr)base.size(), base.data());
@@ -1040,7 +1047,6 @@ static int runState(const std::string& path)
         else { std::fprintf(stderr, "host_sim: unknown state command: %s\n", text.c_str()); status = 1; break; }
         std::fflush(stdout);
     }
-    std::free(line);
     mpcClose(p);
     return status;
 }
