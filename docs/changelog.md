@@ -2,6 +2,12 @@
 
 All notable changes to the MPC Plugin SDK are recorded here, newest first.
 
+## Unreleased
+
+### Fixed
+
+- On Windows, building a plugin could leave out its custom controls or fail when creating presets.
+
 ## 1.2
 
 ### New
