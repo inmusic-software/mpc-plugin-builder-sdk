@@ -377,6 +377,13 @@ def resolve(source, desc, rep):
     stems = [r["stem"] for r in resolved]
     if sorted(stems, key=str.lower) != stems:
         raise PresetError("the file names would not sort in presets.json order (internal error); please report this")
+    if resolved[0]["folder"] and any(r["folder"] for r in resolved):
+        rep.warn(
+            'preset 1 "%s" is inside folder "%s". When presets use folders, keep the first preset at the root level '
+            '(number 0, no "folder" or "group"): otherwise selecting the instrument in the MPC\'s Sounds browser jumps '
+            'straight into "%s" instead of showing the top-level folder list.'
+            % (resolved[0]["name"], resolved[0]["folder"], resolved[0]["folder"])
+        )
     return resolved
 
 
@@ -664,6 +671,16 @@ def check_folder(folder, manifest, rep, desc=None, resolved=None):
     widths = {len(re.match(r"\d+", s).group(0)) for s in stems if re.match(r"\d+", s)}
     if len(widths) > 1:
         rep.warn("the numbers have different widths (%s digits): the MPC sorts names as text, so \"10\" would come before \"2\"" % ", ".join(map(str, sorted(widths))))
+    if resolved is None and stems:
+        ordered = sorted(stems, key=str.lower)
+        first = parse_preset_filename(ordered[0])
+        if first["folder"]:
+            rep.warn(
+                'first preset %s.xpl is inside folder "%s". When presets use folders, keep the first preset at the '
+                'root level (e.g. 000-Init.xpl, with no folder): otherwise selecting the instrument in the MPC\'s '
+                'Sounds browser jumps straight into "%s" instead of showing the top-level folder list.'
+                % (ordered[0], first["folder"], first["folder"])
+            )
     if desc and resolved:
         want = [r["stem"] for r in resolved]
         if want != stems:
@@ -763,9 +780,13 @@ def cmd_init(args):
                     values[p["id"]] = int(round(v))
                 else:
                     values[p["id"]] = float("%.6g" % v)
-            presets.append({"name": pr["name"], "values": values})
+            entry = {"name": pr["name"]}
+            if not presets:
+                entry["number"] = 0
+            entry["values"] = values
+            presets.append(entry)
         if not presets:
-            presets = [{"name": "Init"}]
+            presets = [{"name": "Init", "number": 0}]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"presets": presets}, fh, indent=2, ensure_ascii=False)

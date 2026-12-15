@@ -30,7 +30,7 @@ In the built plugin folder:
       trackedit.png      Track Edit icon, 64 x 64
 ```
 
-In a plugin project, put them in `plugins/<Name>/browser_images/`. `tools/build.py` copies that folder into `Plugin Skins/browser_images/` on every build, whether the skins are generated from `ui.json`, hand-written in `skins/`, or absent (`--no-ui`: the MPC then shows its generic parameter screen, and still uses the images). `tools/validate.py` checks the names and sizes.
+In a plugin project, put them in `plugins/<Name>/browser_images/`. `tools/build.py` copies that folder into `Plugin Skins/browser_images/` on every build, whether the skins are generated from `ui.json`, hand-written in `skins/`, or absent (`--no-ui`: the MPC then shows its generic parameter screen, and still uses the images). If an instrument project has no `browser_images/` folder (and `--no-ui` is not passed), `tools/build.py` automatically draws default `soundsmode.png` and `trackedit.png` into the build output with `tools/make_tile.py` when Pillow is installed; run `tools/make_tile.py` yourself or add `browser_images/` to customise them. `tools/validate.py` checks the names and sizes.
 
 Rules the MPC applies (it does no more than this, so follow them exactly):
 
